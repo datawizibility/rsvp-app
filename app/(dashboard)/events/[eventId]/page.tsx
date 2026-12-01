@@ -63,23 +63,31 @@ export default async function EventOverviewPage({
             {event.city ? ` · ${event.city}` : ""}
           </p>
         </div>
-        <form action={setEventStatusAction} className="flex items-center gap-2">
-          <input type="hidden" name="eventId" value={eventId} />
-          <select
-            name="status"
-            defaultValue={event.status}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/events/${eventId}/settings`}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {status[0].toUpperCase() + status.slice(1)}
-              </option>
-            ))}
-          </select>
-          <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-            Update status
-          </button>
-        </form>
+            Event settings
+          </Link>
+          <form action={setEventStatusAction} className="flex items-center gap-2">
+            <input type="hidden" name="eventId" value={eventId} />
+            <select
+              name="status"
+              defaultValue={event.status}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              {STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {status[0].toUpperCase() + status.slice(1)}
+                </option>
+              ))}
+            </select>
+            <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+              Update status
+            </button>
+          </form>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-tour="module-cards">

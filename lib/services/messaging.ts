@@ -12,6 +12,7 @@ export type GuestRow = {
   id: string;
   name: string;
   mobileNormalized: string;
+  guestToken: string;
   groupId: string | null;
   groupName: string | null;
   lastInvitedAt: Date | null;
@@ -79,6 +80,7 @@ export async function listRecipients(
       id: guest.id,
       name: guest.contact.name,
       mobileNormalized: guest.contact.mobileNormalized,
+      guestToken: guest.guestToken,
       groupId: guest.groupId,
       groupName: guest.group?.name ?? null,
       lastInvitedAt: guest.lastInvitedAt,

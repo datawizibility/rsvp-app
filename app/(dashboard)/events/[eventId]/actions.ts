@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUserId } from "@/lib/session";
-import { setEventStatus } from "@/lib/services/events";
+import { deleteEvent, setEventStatus, updateEvent } from "@/lib/services/events";
 import {
   createFunction,
   deleteFunction,
@@ -22,7 +22,13 @@ import {
   updateQuestion,
 } from "@/lib/services/questions";
 import { parseOptionsText } from "@/lib/utils/options";
-import { eventStatusSchema, functionSchema, guestSchema, manualRsvpSchema } from "@/lib/validation/schemas";
+import {
+  eventSchema,
+  eventStatusSchema,
+  functionSchema,
+  guestSchema,
+  manualRsvpSchema,
+} from "@/lib/validation/schemas";
 import { recordManualRsvp } from "@/lib/services/rsvp";
 
 export type FormState = { error?: string; success?: string } | null;
@@ -132,6 +138,63 @@ export async function setEventStatusAction(formData: FormData) {
   const status = eventStatusSchema.parse(formData.get("status"));
   await setEventStatus(userId, eventId, status);
   revalidatePath(`/events/${eventId}`);
+}
+
+export async function updateEventDetailsAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const userId = await requireUserId();
+  const eventId = String(formData.get("eventId"));
+
+  const parsed = eventSchema.safeParse({
+    name: field(formData, "name") ?? "",
+    type: field(formData, "type") ?? "",
+    startDate: field(formData, "startDate") ?? "",
+    endDate: field(formData, "endDate"),
+    locationName: field(formData, "locationName"),
+    city: field(formData, "city"),
+    hostName: field(formData, "hostName"),
+    contactNumber: field(formData, "contactNumber"),
+  });
+  if (!parsed.success) {
+    return { error: "Please check the event name, type and start date." };
+  }
+
+  try {
+    await updateEvent(userId, eventId, {
+      name: parsed.data.name,
+      type: parsed.data.type,
+      startDate: parsed.data.startDate,
+      endDate: parsed.data.endDate ?? null,
+      locationName: parsed.data.locationName ?? null,
+      city: parsed.data.city ?? null,
+      hostName: parsed.data.hostName ?? null,
+      contactNumber: parsed.data.contactNumber ?? null,
+    });
+  } catch (error) {
+    if (
+      error instanceof ValidationError ||
+      error instanceof ForbiddenError ||
+      error instanceof NotFoundError
+    ) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+
+  revalidatePath(`/events/${eventId}`);
+  revalidatePath(`/events/${eventId}/settings`);
+  revalidatePath("/dashboard");
+  return { success: "Event details updated." };
+}
+
+export async function deleteEventAction(formData: FormData) {
+  const userId = await requireUserId();
+  const eventId = String(formData.get("eventId"));
+  await deleteEvent(userId, eventId);
+  revalidatePath("/dashboard");
+  redirect("/dashboard");
 }
 
 export async function updateGuestAction(

@@ -21,8 +21,11 @@ export async function upsertContact(workspaceId: string, data: ContactInput) {
     where: {
       workspaceId_mobileNormalized: { workspaceId, mobileNormalized },
     },
+    // Contacts are workspace-level master records shared across events.
+    // Adding a guest to another event (manual add or CSV import) must not
+    // silently rename the person everywhere. The name is preserved; explicit
+    // renames go through the guest edit path (updateEventGuest).
     update: {
-      name: data.name,
       email: data.email ?? undefined,
       organisation: data.organisation ?? undefined,
       designation: data.designation ?? undefined,

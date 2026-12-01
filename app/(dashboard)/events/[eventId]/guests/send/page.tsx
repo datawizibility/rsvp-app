@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { getEventTemplates, listRecipients } from "@/lib/services/messaging";
@@ -23,14 +22,6 @@ export default async function SendPage({
 
   const base = await getRequestOrigin();
 
-  const tokens = await prisma.eventGuest.findMany({
-    where: { eventId },
-    select: { id: true, guestToken: true },
-  });
-  const linkById = new Map(
-    tokens.map((t) => [t.id, `${base}/e/${event.slug}/${t.guestToken}`]),
-  );
-
   const guests: QueueGuest[] = rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -41,7 +32,7 @@ export default async function SendPage({
     lastRemindedAt: row.lastRemindedAt ? row.lastRemindedAt.toISOString() : null,
     rsvpStatus: row.rsvpStatus,
     firstOpenedAt: row.firstOpenedAt ? row.firstOpenedAt.toISOString() : null,
-    link: linkById.get(row.id) ?? "",
+    link: `${base}/e/${event.slug}/${row.guestToken}`,
   }));
 
   const eventDate = event.startDate.toLocaleDateString("en-IN", {

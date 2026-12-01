@@ -185,6 +185,8 @@ model InvitationMedia {
   url          String
   type         String     @default("image")
   sortOrder    Int        @default(0)
+
+  @@index([invitationId])
 }
 
 /// Which functions a specific guest is invited to. Guests with no rows here
@@ -213,7 +215,7 @@ model GalleryItem {
   approved     Boolean     @default(false)
   createdAt    DateTime    @default(now())
 
-  @@index([eventId])
+  @@index([eventId, approved])
 }
 
 model Rsvp {

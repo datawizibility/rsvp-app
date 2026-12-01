@@ -28,10 +28,17 @@ export async function listEventsForUser(userId: string) {
 export async function createEvent(userId: string, input: EventInput) {
   const workspace = await requireWorkspace(userId);
 
-  const existing = new Set(
-    (await prisma.event.findMany({ select: { slug: true } })).map((e) => e.slug),
-  );
-  const slug = slugify(input.name, (s) => existing.has(s));
+  // Resolve a free slug with indexed point lookups instead of loading every
+  // slug in the platform into memory.
+  const base = slugify(input.name);
+  let slug = base;
+  let suffix = 2;
+  while (
+    await prisma.event.findUnique({ where: { slug }, select: { id: true } })
+  ) {
+    slug = `${base}-${suffix}`;
+    suffix += 1;
+  }
 
   return prisma.event.create({
     data: { workspaceId: workspace.id, ...input, slug },
@@ -105,5 +112,18 @@ export async function setEventStatus(
 
 export async function deleteEvent(userId: string, eventId: string) {
   await getEventForUser(userId, eventId);
-  return prisma.event.delete({ where: { id: eventId } });
+
+  // Collect stored photo URLs before the cascade removes the rows, so we can
+  // clean the underlying Blob/disk objects afterwards (best-effort).
+  const gallery = await prisma.galleryItem.findMany({
+    where: { eventId },
+    select: { url: true },
+  });
+
+  const event = await prisma.event.delete({ where: { id: eventId } });
+
+  const { deleteUpload } = await import("@/lib/storage/media");
+  await Promise.all(gallery.map((item) => deleteUpload(item.url)));
+
+  return event;
 }

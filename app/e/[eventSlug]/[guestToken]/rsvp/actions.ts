@@ -6,7 +6,7 @@ import { ValidationError } from "@/lib/errors";
 import { getEventGuestByToken } from "@/lib/services/eventGuests";
 import { isGuestInvitationLive } from "@/lib/services/eventVisibility";
 import { submitRsvp } from "@/lib/services/rsvp";
-import { saveUpload } from "@/lib/storage/media";
+import { deleteUpload, saveUpload } from "@/lib/storage/media";
 import { clientIpFromHeaders, rateLimit } from "@/lib/utils/rateLimit";
 import { rsvpSchema } from "@/lib/validation/schemas";
 
@@ -78,5 +78,13 @@ export async function submitRsvpAction(
   }
 
   await submitRsvp(guest.id, { ...parsed.data, travelTicketUrl });
+
+  // If the guest replaced their ticket, remove the superseded file so storage
+  // does not accumulate orphans.
+  const previousTicket = guest.rsvp?.travelTicketUrl ?? null;
+  if (travelTicketUrl && previousTicket && previousTicket !== travelTicketUrl) {
+    await deleteUpload(previousTicket);
+  }
+
   redirect(`/e/${eventSlug}/${guestToken}?submitted=1`);
 }

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUserId } from "@/lib/session";
 import { getEventForUser } from "@/lib/services/events";
 import { existingNormalizedMobiles } from "@/lib/services/contacts";
-import { addEventGuest } from "@/lib/services/eventGuests";
+import { commitGuestImport } from "@/lib/services/import/commit";
 import { analyzeImport, type ImportAnalysis, type ImportRow } from "@/lib/services/import/analyze";
 import { mapColumns, type ColumnMapping } from "@/lib/services/import/map";
 import { parseCsv } from "@/lib/services/import/parse";
@@ -43,27 +43,7 @@ export async function commitImportAction(
   rows: ImportRow[],
 ): Promise<{ imported: number }> {
   const userId = await requireUserId();
-  await getEventForUser(userId, eventId);
-
-  let imported = 0;
-  for (const row of rows) {
-    const mobile = row.mobile || row.mobileNormalized;
-    if (!row.name || !mobile) continue;
-    await addEventGuest(
-      userId,
-      eventId,
-      {
-        name: row.name,
-        mobile,
-        email: row.email,
-        organisation: row.organisation,
-        designation: row.designation,
-        city: row.city,
-      },
-      { groupName: row.group, isVip: row.isVip, partySize: row.partySize },
-    );
-    imported++;
-  }
+  const { imported } = await commitGuestImport(userId, eventId, rows);
 
   revalidatePath(`/events/${eventId}/guests`);
   return { imported };
