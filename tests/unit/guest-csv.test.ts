@@ -87,6 +87,33 @@ describe("buildGuestCsv", () => {
     expect(body).toContain('"Line1\nLine2"');
   });
 
+  it("neutralises spreadsheet formula injection", () => {
+    const csv = buildGuestCsv(
+      [row({ name: "=1+1", group: "@cmd", travelNotes: "+SUM(A1)" })],
+      [],
+    );
+    const body = csv.split("\n")[1];
+    expect(body).toContain("'=1+1");
+    expect(body).toContain("'@cmd");
+    expect(body).toContain("'+SUM(A1)");
+  });
+
+  it("adds a column per custom question and fills the guest's answer", () => {
+    const questions = [
+      { id: "q1", label: "Meal choice" },
+      { id: "q2", label: "Song request" },
+    ];
+    const csv = buildGuestCsv(
+      [row({ answers: [{ questionId: "q1", answer: "Jain" }] })],
+      [],
+      questions,
+    );
+    expect(csv.split("\n")[0]).toContain("Meal choice,Song request,Opened");
+    const cells = csv.split("\n")[1].split(",");
+    expect(cells[23]).toBe("Jain");
+    expect(cells[24]).toBe("");
+  });
+
   it("writes one line per guest", () => {
     const csv = buildGuestCsv([row(), row({ name: "Priya Shah" })], ["Sangeet"]);
     expect(csv.trim().split("\n")).toHaveLength(3);

@@ -1,10 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
+import { ValidationError } from "@/lib/errors";
 import { saveUpload } from "@/lib/storage/media";
 
 export const runtime = "nodejs";
-
-const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -17,25 +16,17 @@ export async function POST(request: NextRequest) {
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
   }
-  if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
-    return NextResponse.json(
-      { error: "Only images and videos are allowed" },
-      { status: 400 },
-    );
-  }
-  if (file.size > MAX_BYTES) {
-    return NextResponse.json(
-      { error: `File must be under ${MAX_BYTES / 1024 / 1024} MB` },
-      { status: 400 },
-    );
-  }
 
   try {
-    const url = await saveUpload(file);
+    // Type, extension and size are all decided from the file's magic bytes —
+    // never from the client-supplied name or MIME type.
+    const url = await saveUpload(file, { allow: ["image", "video"] });
     return NextResponse.json({ url });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Upload failed";
+    if (error instanceof ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    const message = error instanceof Error ? error.message : "Upload failed";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

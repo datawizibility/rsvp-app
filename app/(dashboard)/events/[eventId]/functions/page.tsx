@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
+import { ConfirmActionButton } from "@/components/ConfirmActionButton";
 import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { deleteFunctionAction } from "../actions";
@@ -56,11 +57,12 @@ export default async function FunctionsPage({
                     {fn.dressCode ? ` · ${fn.dressCode}` : ""}
                   </p>
                 </div>
-                <form action={deleteFunctionAction}>
-                  <input type="hidden" name="eventId" value={eventId} />
-                  <input type="hidden" name="functionId" value={fn.id} />
-                  <button className="text-xs text-red-600 underline">Delete</button>
-                </form>
+                <ConfirmActionButton
+                  action={deleteFunctionAction}
+                  fields={{ eventId, functionId: fn.id }}
+                  label="Delete"
+                  message={`Delete "${fn.name}"? This also removes attendance and invitations recorded for it.`}
+                />
               </div>
 
               <details className="mt-2">

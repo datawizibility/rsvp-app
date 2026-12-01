@@ -71,6 +71,14 @@ export async function applyRsvp(
   });
   const validFunctions = new Set(eventFunctions.map((fn) => fn.id));
 
+  // Answers may only reference questions that belong to this event; anything
+  // else is dropped instead of creating a cross-event row or an FK error.
+  const eventQuestions = await prisma.eventQuestion.findMany({
+    where: { eventId },
+    select: { id: true },
+  });
+  const validQuestions = new Set(eventQuestions.map((q) => q.id));
+
   // …and when the guest has function-level invitations, only invited ones.
   const invitedIds = (
     await prisma.functionInvite.findMany({
@@ -92,12 +100,17 @@ export async function applyRsvp(
           adultCount: 0,
           childCount: 0,
           functions: [],
+          // Declining clears every "yes"-only field, including the travel
+          // ticket reference, so stale data never survives a status change.
+          accommodationRequired: undefined,
+          travelRequired: undefined,
           travelArrival: null,
           travelDeparture: null,
           travelFlightNumber: null,
           travelTravellers: null,
           travelPickup: null,
           travelDrop: null,
+          travelTicketUrl: null,
           travelNotes: null,
         };
 
@@ -150,7 +163,9 @@ export async function applyRsvp(
     }
 
     await tx.rsvpAnswer.deleteMany({ where: { rsvpId: rsvp.id } });
-    const answers = (input.answers ?? []).filter((a) => a.answer.trim() !== "");
+    const answers = (input.answers ?? []).filter(
+      (a) => a.answer.trim() !== "" && validQuestions.has(a.questionId),
+    );
     if (answers.length > 0) {
       await tx.rsvpAnswer.createMany({
         data: answers.map((a) => ({

@@ -2,22 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { addGuestGalleryItem } from "@/lib/services/gallery";
+import { rateLimit } from "@/lib/utils/rateLimit";
 
 export type GalleryState = { error?: string; success?: string } | null;
-
-const buckets = new Map<string, { count: number; reset: number }>();
-
-function allow(key: string, limit = 5, windowMs = 60_000): boolean {
-  const now = Date.now();
-  const bucket = buckets.get(key);
-  if (!bucket || now > bucket.reset) {
-    buckets.set(key, { count: 1, reset: now + windowMs });
-    return true;
-  }
-  if (bucket.count >= limit) return false;
-  bucket.count++;
-  return true;
-}
 
 export async function uploadGuestPhotoAction(
   _prev: GalleryState,
@@ -26,7 +13,7 @@ export async function uploadGuestPhotoAction(
   const eventSlug = String(formData.get("eventSlug"));
   const guestToken = String(formData.get("guestToken"));
 
-  if (!allow(`${guestToken}:gallery`)) {
+  if (!rateLimit(`gallery:${guestToken}`, 5, 60_000).ok) {
     return { error: "Too many uploads. Please try again in a minute." };
   }
 

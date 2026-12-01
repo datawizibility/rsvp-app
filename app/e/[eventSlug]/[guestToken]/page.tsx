@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { InvitationRenderer, type InvitationView } from "@/components/invitation-templates/InvitationRenderer";
 import { getEventGuestByToken, recordOpen, visibleFunctions } from "@/lib/services/eventGuests";
+import { isGuestInvitationLive } from "@/lib/services/eventVisibility";
 import { listApprovedGallery } from "@/lib/services/gallery";
 import type { InvitationContent, InvitationSections } from "@/lib/services/invitation";
+import { getRequestOrigin } from "@/lib/utils/origin";
 
 export const dynamic = "force-dynamic";
 
@@ -47,14 +48,25 @@ export default async function PublicInvitationPage({
   const guest = await loadGuest(eventSlug, guestToken);
   if (!guest) notFound();
 
+  if (!isGuestInvitationLive(guest.event)) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
+        <h1 className="text-xl font-semibold text-slate-900">{guest.event.name}</h1>
+        <p className="mt-2 text-sm text-slate-500">
+          This invitation isn&apos;t live yet. Please check back soon.
+        </p>
+      </main>
+    );
+  }
+
   await recordOpen(guest.id);
 
   const invitation = guest.event.invitation;
   const content = (invitation?.content ?? {}) as unknown as InvitationContent;
   const sections = (invitation?.sections ?? {}) as unknown as InvitationSections;
 
-  const host = (await headers()).get("host") ?? "localhost:3000";
-  const rsvpUrl = `http://${host}/e/${eventSlug}/${guestToken}/rsvp`;
+  const origin = await getRequestOrigin();
+  const rsvpUrl = `${origin}/e/${eventSlug}/${guestToken}/rsvp`;
 
   const invitedIds = guest.functionInvites.map((i) => i.eventFunctionId);
   const visibleFunctionIds = visibleFunctions({
@@ -88,24 +100,11 @@ export default async function PublicInvitationPage({
     guestMedia: (await listApprovedGallery(guest.eventId)).map((item) => ({
       url: item.url,
     })),
-    guestUpload: invitation?.published
-      ? { eventSlug, guestToken }
-      : null,
+    guestUpload: { eventSlug, guestToken },
     coverImageUrl: invitation?.coverImageUrl ?? guest.event.coverImageUrl,
     guest: { name: guest.contact.name, isVip: guest.isVip },
     rsvpUrl,
   };
-
-  if (invitation && !invitation.published) {
-    return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
-        <h1 className="text-xl font-semibold text-slate-900">{guest.event.name}</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          This invitation isn&apos;t live yet. Please check back soon.
-        </p>
-      </main>
-    );
-  }
 
   return (
     <main className="mx-auto min-h-screen max-w-md">

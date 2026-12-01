@@ -76,6 +76,12 @@ export function RoyalTemplate({ view }: { view: InvitationView }) {
           </Section>
         )}
 
+        {sections.agenda && content.agendaNote && (
+          <Section title="Agenda">
+            <p className="whitespace-pre-line">{content.agendaNote}</p>
+          </Section>
+        )}
+
         {sections.gallery && media.length > 0 && (
           <Section title="Gallery">
             <div className="grid grid-cols-3 gap-2">
@@ -117,6 +123,24 @@ export function RoyalTemplate({ view }: { view: InvitationView }) {
                 Get Directions
               </a>
             )}
+          </Section>
+        )}
+
+        {sections.accommodation && content.accommodationNote && (
+          <Section title="Accommodation">
+            <p className="whitespace-pre-line">{content.accommodationNote}</p>
+          </Section>
+        )}
+
+        {sections.travel && content.travelNote && (
+          <Section title="Travel">
+            <p className="whitespace-pre-line">{content.travelNote}</p>
+          </Section>
+        )}
+
+        {sections.giftRegistry && content.giftNote && (
+          <Section title="Gifts">
+            <p className="whitespace-pre-line">{content.giftNote}</p>
           </Section>
         )}
 

@@ -2,6 +2,7 @@ import type { EventStatus, EventType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ForbiddenError, NotFoundError } from "@/lib/errors";
 import { slugify } from "@/lib/utils/slug";
+import { DEFAULT_CONTENT, DEFAULT_SECTIONS } from "./invitationDefaults";
 import { requireWorkspace } from "./workspaces";
 
 export type EventInput = {
@@ -79,7 +80,27 @@ export async function setEventStatus(
   await getEventForUser(userId, eventId);
   const data: Prisma.EventUpdateInput = { status };
   if (status === "published") data.publishedAt = new Date();
-  return prisma.event.update({ where: { id: eventId }, data });
+
+  const isLive = status === "published";
+
+  // Keep `Event.status` and `Invitation.published` in lockstep: publishing the
+  // event publishes the invitation, and moving it out of "published" closes
+  // guest links and RSVPs.
+  return prisma.$transaction(async (tx) => {
+    const event = await tx.event.update({ where: { id: eventId }, data });
+    await tx.invitation.upsert({
+      where: { eventId },
+      update: { published: isLive },
+      create: {
+        eventId,
+        published: isLive,
+        templateKey: "royal",
+        content: DEFAULT_CONTENT,
+        sections: DEFAULT_SECTIONS,
+      },
+    });
+    return event;
+  });
 }
 
 export async function deleteEvent(userId: string, eventId: string) {

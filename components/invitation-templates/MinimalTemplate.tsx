@@ -67,6 +67,12 @@ export function MinimalTemplate({ view }: { view: InvitationView }) {
           </Block>
         )}
 
+        {sections.agenda && content.agendaNote && (
+          <Block title="Agenda">
+            <p className="whitespace-pre-line">{content.agendaNote}</p>
+          </Block>
+        )}
+
         {sections.gallery && media.length > 0 && (
           <Block title="Gallery">
             <div className="grid grid-cols-2 gap-2">
@@ -108,6 +114,24 @@ export function MinimalTemplate({ view }: { view: InvitationView }) {
                 Get directions →
               </a>
             )}
+          </Block>
+        )}
+
+        {sections.accommodation && content.accommodationNote && (
+          <Block title="Accommodation">
+            <p className="whitespace-pre-line">{content.accommodationNote}</p>
+          </Block>
+        )}
+
+        {sections.travel && content.travelNote && (
+          <Block title="Travel">
+            <p className="whitespace-pre-line">{content.travelNote}</p>
+          </Block>
+        )}
+
+        {sections.giftRegistry && content.giftNote && (
+          <Block title="Gifts">
+            <p className="whitespace-pre-line">{content.giftNote}</p>
           </Block>
         )}
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { getEventGuestByToken, visibleFunctions } from "@/lib/services/eventGuests";
+import { isGuestInvitationLive } from "@/lib/services/eventVisibility";
 import { RsvpForm } from "./RsvpForm";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,18 @@ export default async function RsvpPage({
   const { eventSlug, guestToken } = await params;
   const guest = await getEventGuestByToken(eventSlug, guestToken);
   if (!guest) notFound();
+
+  if (!isGuestInvitationLive(guest.event)) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
+        <h1 className="text-xl font-semibold text-slate-900">{guest.event.name}</h1>
+        <p className="mt-2 text-sm text-slate-500">
+          This invitation isn&apos;t live yet, so RSVPs are closed. Please check
+          back soon.
+        </p>
+      </main>
+    );
+  }
 
   const functionIds =
     guest.rsvp?.attendance.filter((a) => a.attending).map((a) => a.eventFunctionId) ?? [];

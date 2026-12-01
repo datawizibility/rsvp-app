@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { Card } from "@/components/ui/Card";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
 import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { listEventGuests } from "@/lib/services/eventGuests";
+import { getRequestOrigin } from "@/lib/utils/origin";
 import { AddGuestForm } from "./AddGuestForm";
 
 export const dynamic = "force-dynamic";
@@ -41,8 +41,7 @@ export default async function GuestsPage({
         );
   const pendingCount = allGuests.filter((g) => g.rsvp === null).length;
 
-  const host = (await headers()).get("host") ?? "localhost:3000";
-  const base = `http://${host}`;
+  const base = await getRequestOrigin();
 
   return (
     <div className="space-y-6">

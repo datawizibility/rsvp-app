@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { getEventDetail } from "@/lib/services/events";
 import { listEventGuests } from "@/lib/services/eventGuests";
 import { buildGuestCsv, type GuestExportRow } from "@/lib/services/export/guestCsv";
+import { getRequestOrigin } from "@/lib/utils/origin";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +28,8 @@ export async function GET(
 
   const guests = await listEventGuests(userId, eventId);
   const functionNames = event.functions.map((fn) => fn.name);
-  const host = (await headers()).get("host") ?? "localhost:3000";
-  const base = `http://${host}`;
+  const questions = event.questions.map((q) => ({ id: q.id, label: q.label }));
+  const base = await getRequestOrigin();
 
   const rows: GuestExportRow[] = guests.map((guest) => ({
     name: guest.contact.name,
@@ -58,12 +58,13 @@ export async function GET(
     functionsAttended: (guest.rsvp?.attendance ?? [])
       .filter((a) => a.attending)
       .map((a) => a.eventFunction.name),
+    answers: guest.rsvp?.answers ?? [],
     opened: guest.firstOpenedAt !== null,
     openCount: guest.openCount,
     inviteLink: `${base}/e/${event.slug}/${guest.guestToken}`,
   }));
 
-  const csv = buildGuestCsv(rows, functionNames);
+  const csv = buildGuestCsv(rows, functionNames, questions);
 
   return new NextResponse(csv, {
     headers: {

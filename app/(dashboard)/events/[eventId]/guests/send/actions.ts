@@ -1,6 +1,5 @@
 "use server";
 
-import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { requireUserId } from "@/lib/session";
 import { markSent, saveEventTemplates, type Round } from "@/lib/services/messaging";
@@ -14,6 +13,7 @@ import {
 } from "@/lib/messaging/waba";
 import { renderMessage } from "@/lib/messaging/templates";
 import { prisma } from "@/lib/db";
+import { getRequestOrigin } from "@/lib/utils/origin";
 
 export type FormState = { error?: string; success?: string } | null;
 
@@ -72,8 +72,7 @@ export async function sendWabaAction(
   const templates = await getEventTemplates(userId, eventId);
   const template = round === "invite" ? templates.inviteTemplate : templates.reminderTemplate;
 
-  const host = (await headers()).get("host") ?? "localhost:3000";
-  const link = `http://${host}/e/${guest.event.slug}/${guest.guestToken}`;
+  const link = `${await getRequestOrigin()}/e/${guest.event.slug}/${guest.guestToken}`;
 
   const message = renderMessage(template, {
     name: guest.contact.name,

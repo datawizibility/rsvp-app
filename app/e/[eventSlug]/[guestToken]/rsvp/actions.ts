@@ -2,28 +2,15 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { ValidationError } from "@/lib/errors";
 import { getEventGuestByToken } from "@/lib/services/eventGuests";
+import { isGuestInvitationLive } from "@/lib/services/eventVisibility";
 import { submitRsvp } from "@/lib/services/rsvp";
 import { saveUpload } from "@/lib/storage/media";
+import { clientIpFromHeaders, rateLimit } from "@/lib/utils/rateLimit";
 import { rsvpSchema } from "@/lib/validation/schemas";
 
 export type RsvpState = { error?: string } | null;
-
-const MAX_TICKET_BYTES = 4 * 1024 * 1024;
-
-const buckets = new Map<string, { count: number; reset: number }>();
-
-function allow(key: string, limit = 5, windowMs = 60_000): boolean {
-  const now = Date.now();
-  const bucket = buckets.get(key);
-  if (!bucket || now > bucket.reset) {
-    buckets.set(key, { count: 1, reset: now + windowMs });
-    return true;
-  }
-  if (bucket.count >= limit) return false;
-  bucket.count++;
-  return true;
-}
 
 export async function submitRsvpAction(
   _prev: RsvpState,
@@ -35,9 +22,13 @@ export async function submitRsvpAction(
   const guest = await getEventGuestByToken(eventSlug, guestToken);
   if (!guest) return { error: "Invitation not found." };
 
+  if (!isGuestInvitationLive(guest.event)) {
+    return { error: "This invitation is not live yet." };
+  }
+
   const headerList = await headers();
-  const ip = headerList.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  if (!allow(`${ip}:${guestToken}`)) {
+  const ip = clientIpFromHeaders(headerList);
+  if (!rateLimit(`rsvp:${ip}:${guestToken}`, 5, 60_000).ok) {
     return { error: "Too many attempts. Please try again in a minute." };
   }
 
@@ -73,15 +64,15 @@ export async function submitRsvpAction(
   let travelTicketUrl: string | undefined;
   const ticket = formData.get("ticket");
   if (ticket instanceof File && ticket.size > 0) {
-    const allowed =
-      ticket.type === "application/pdf" || ticket.type.startsWith("image/");
-    if (!allowed) return { error: "Tickets must be an image or PDF." };
-    if (ticket.size > MAX_TICKET_BYTES) {
-      return { error: "Ticket file must be under 4 MB." };
-    }
     try {
-      travelTicketUrl = await saveUpload(ticket);
-    } catch {
+      // Magic-byte validated: images or PDF only, never SVG/HTML.
+      travelTicketUrl = await saveUpload(ticket, {
+        allow: ["image", "document"],
+      });
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        return { error: error.message };
+      }
       return { error: "Ticket upload failed. Please try again." };
     }
   }

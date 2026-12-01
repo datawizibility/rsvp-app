@@ -114,6 +114,10 @@ export const invitationSchema = z.object({
     hostMessage: z.string().max(2000).optional().default(""),
     rsvpMessage: z.string().max(500).optional().default(""),
     venueNote: z.string().max(1000).optional().default(""),
+    accommodationNote: z.string().max(1000).optional().default(""),
+    travelNote: z.string().max(1000).optional().default(""),
+    giftNote: z.string().max(1000).optional().default(""),
+    agendaNote: z.string().max(2000).optional().default(""),
   }),
   sections: z.object({
     welcome: z.boolean(),

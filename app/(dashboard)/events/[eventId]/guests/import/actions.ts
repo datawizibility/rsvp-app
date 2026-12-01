@@ -58,6 +58,7 @@ export async function commitImportAction(
         email: row.email,
         organisation: row.organisation,
         designation: row.designation,
+        city: row.city,
       },
       { groupName: row.group, isVip: row.isVip, partySize: row.partySize },
     );

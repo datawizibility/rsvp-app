@@ -2,10 +2,15 @@
 
 import bcrypt from "bcryptjs";
 import { AuthError } from "next-auth";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { signIn } from "@/lib/auth";
 import { createWorkspaceForUser } from "@/lib/services/workspaces";
+import { clientIpFromHeaders, rateLimit } from "@/lib/utils/rateLimit";
 import { signInSchema, signUpSchema } from "@/lib/validation/schemas";
+
+const TOO_MANY_ATTEMPTS =
+  "Too many attempts. Please wait a minute and try again.";
 
 export type AuthState = { error?: string } | null;
 
@@ -13,6 +18,11 @@ export async function signUpAction(
   _prev: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
+  const ip = clientIpFromHeaders(await headers());
+  if (!rateLimit(`signup:${ip}`, 5, 60_000).ok) {
+    return { error: TOO_MANY_ATTEMPTS };
+  }
+
   const parsed = signUpSchema.safeParse({
     name: formData.get("name"),
     email: formData.get("email"),
@@ -46,6 +56,13 @@ export async function signInAction(
   _prev: AuthState,
   formData: FormData,
 ): Promise<AuthState> {
+  const ip = clientIpFromHeaders(await headers());
+  // Limit per client IP to blunt brute-force guessing; the credentials
+  // provider still does the actual verification.
+  if (!rateLimit(`signin:${ip}`, 10, 60_000).ok) {
+    return { error: TOO_MANY_ATTEMPTS };
+  }
+
   const parsed = signInSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),

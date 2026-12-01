@@ -23,10 +23,13 @@ export type GuestExportRow = {
   travelTicketUrl?: string | null;
   travelNotes?: string | null;
   functionsAttended: string[];
+  answers?: { questionId: string; answer: string }[];
   opened: boolean;
   openCount: number;
   inviteLink: string;
 };
+
+export type GuestExportQuestion = { id: string; label: string };
 
 const BASE_HEADER = [
   "Name",
@@ -57,15 +60,18 @@ const BASE_HEADER = [
 const TAIL_HEADER = ["Opened", "Opens", "Invite Link"];
 
 function esc(value: string): string {
-  if (/[",\n\r]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
+  // Neutralise spreadsheet formula injection: a cell that begins with =, +, -,
+  // @, tab or CR would otherwise execute in Excel/Google Sheets.
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  if (/[",\n\r]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return value;
+  return safe;
 }
 
 /** Force a value to be read as text by Excel/Sheets (prevents scientific notation). */
 function asText(value: string): string {
-  return `="${value.replace(/"/g, '""')}"`;
+  return `="${value.replace(/[\r\n]/g, " ").replace(/"/g, '""')}"`;
 }
 
 function bool(value: boolean | null | undefined): string {
@@ -77,8 +83,14 @@ function bool(value: boolean | null | undefined): string {
 export function buildGuestCsv(
   rows: GuestExportRow[],
   functionNames: string[],
+  questions: GuestExportQuestion[] = [],
 ): string {
-  const header = [...BASE_HEADER, ...functionNames, ...TAIL_HEADER];
+  const header = [
+    ...BASE_HEADER,
+    ...functionNames,
+    ...questions.map((q) => q.label),
+    ...TAIL_HEADER,
+  ];
   const lines = [header.map(esc).join(",")];
 
   for (const row of rows) {
@@ -124,6 +136,11 @@ export function buildGuestCsv(
       esc(row.travelNotes ?? ""),
       ...functionNames.map((name) =>
         esc(row.functionsAttended.includes(name) ? "yes" : "no"),
+      ),
+      ...questions.map((q) =>
+        esc(
+          row.answers?.find((a) => a.questionId === q.id)?.answer ?? "",
+        ),
       ),
       esc(bool(row.opened)),
       esc(String(row.openCount)),

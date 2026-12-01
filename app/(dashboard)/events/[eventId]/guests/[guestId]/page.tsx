@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
@@ -7,6 +6,7 @@ import { DeleteGuestButton } from "@/components/DeleteGuestButton";
 import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { getEventGuestDetail, visibleFunctions } from "@/lib/services/eventGuests";
+import { getRequestOrigin } from "@/lib/utils/origin";
 import { EditGuestForm } from "./EditGuestForm";
 import { FunctionInvitesForm } from "./FunctionInvitesForm";
 import { ManualRsvpForm } from "./ManualRsvpForm";
@@ -24,8 +24,7 @@ export default async function GuestDetailPage({
   const guest = await getEventGuestDetail(userId, eventId, guestId);
   if (!guest) notFound();
 
-  const host = (await headers()).get("host") ?? "localhost:3000";
-  const personalUrl = `http://${host}/e/${event.slug}/${guest.guestToken}`;
+  const personalUrl = `${await getRequestOrigin()}/e/${event.slug}/${guest.guestToken}`;
   const whatsappUrl = `https://wa.me/${guest.contact.mobileNormalized.replace("+", "")}?text=${encodeURIComponent(
     `You're invited to ${event.name}. Open your invitation: ${personalUrl}`,
   )}`;
@@ -189,6 +188,26 @@ export default async function GuestDetailPage({
               <div className="sm:col-span-3">
                 <dt className="text-slate-500">Note</dt>
                 <dd className="font-medium text-slate-900">{guest.rsvp.message}</dd>
+              </div>
+            )}
+            {guest.rsvp.answers.length > 0 && (
+              <div className="sm:col-span-3">
+                <dt className="text-slate-500">Question responses</dt>
+                <dd className="mt-1 space-y-1 font-medium text-slate-900">
+                  {guest.rsvp.answers.map((answer) => {
+                    const question = event.questions.find(
+                      (q) => q.id === answer.questionId,
+                    );
+                    return (
+                      <p key={answer.id}>
+                        <span className="text-slate-500">
+                          {question?.label ?? "Question"}:
+                        </span>{" "}
+                        {answer.answer}
+                      </p>
+                    );
+                  })}
+                </dd>
               </div>
             )}
             {(guest.rsvp.travelArrival ||

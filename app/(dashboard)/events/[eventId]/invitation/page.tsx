@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { getOrCreateInvitation } from "@/lib/services/invitation";
 import type { InvitationContent, InvitationSections } from "@/lib/services/invitation";
+import { getRequestOrigin } from "@/lib/utils/origin";
 import { InvitationEditor } from "./InvitationEditor";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +18,7 @@ export default async function InvitationPage({
   const event = await getEventDetail(userId, eventId);
   const invitation = await getOrCreateInvitation(userId, eventId);
 
-  const host = (await headers()).get("host") ?? "localhost:3000";
-  const origin = `http://${host}`;
+  const origin = await getRequestOrigin();
 
   return (
     <div className="space-y-6">

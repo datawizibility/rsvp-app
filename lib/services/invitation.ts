@@ -2,34 +2,10 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { NotFoundError } from "@/lib/errors";
 import { getEventForUser } from "./events";
+import { DEFAULT_CONTENT, DEFAULT_SECTIONS } from "./invitationDefaults";
 
-export const DEFAULT_CONTENT = {
-  headline: "",
-  welcome: "",
-  about: "",
-  hostMessage: "",
-  rsvpMessage: "We would love to have you with us. Please confirm your attendance.",
-  venueNote: "",
-};
-
-export const DEFAULT_SECTIONS = {
-  welcome: true,
-  about: true,
-  functions: true,
-  gallery: true,
-  venue: true,
-  directions: true,
-  dressCode: true,
-  accommodation: false,
-  travel: false,
-  rsvp: true,
-  contact: true,
-  giftRegistry: false,
-  agenda: false,
-};
-
-export type InvitationContent = typeof DEFAULT_CONTENT;
-export type InvitationSections = typeof DEFAULT_SECTIONS;
+export { DEFAULT_CONTENT, DEFAULT_SECTIONS };
+export type { InvitationContent, InvitationSections } from "./invitationDefaults";
 
 export async function getOrCreateInvitation(userId: string, eventId: string) {
   await getEventForUser(userId, eventId);

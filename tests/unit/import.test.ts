@@ -40,6 +40,12 @@ describe("import engine", () => {
     expect(a.duplicates).toHaveLength(2);
   });
 
+  it("carries the city column through the analysis", () => {
+    const rows = [{ Name: "Asha Rao", Mobile: "9876500000", City: "Jaipur" }];
+    const a = analyzeImport(rows, mapColumns(["Name", "Mobile", "City"]), new Set());
+    expect(a.ready[0].city).toBe("Jaipur");
+  });
+
   it("normalizes mobiles and flags vip", () => {
     const { headers, rows } = parseCsv(csv);
     const a = analyzeImport(rows, mapColumns(headers), new Set());

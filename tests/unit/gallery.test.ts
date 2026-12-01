@@ -52,6 +52,17 @@ run("guest photo gallery", () => {
     eventId = event.id;
     eventSlug = event.slug;
 
+    // Invitations are live only when the invitation record is published too.
+    await prisma.invitation.create({
+      data: {
+        eventId,
+        published: true,
+        templateKey: "royal",
+        content: {},
+        sections: {},
+      },
+    });
+
     const guest = await prisma.eventGuest.create({
       data: {
         eventId,
@@ -72,7 +83,12 @@ run("guest photo gallery", () => {
   });
 
   it("adds a guest photo unapproved", async () => {
-    const file = new File(["fake image bytes"], "pic.jpg", { type: "image/jpeg" });
+    // Real 1x1 PNG: uploads are validated by magic bytes, not by MIME/name.
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const file = new File([png], "pic.png", { type: "image/png" });
     const item = await gallery.addGuestGalleryItem(eventSlug, guestToken, file);
     itemId = item.id;
 
@@ -91,6 +107,15 @@ run("guest photo gallery", () => {
     const file = new File(["pdf"], "doc.pdf", { type: "application/pdf" });
     await expect(
       gallery.addGuestGalleryItem(eventSlug, guestToken, file),
+    ).rejects.toThrow();
+  });
+
+  it("rejects SVG uploads (stored XSS vector)", async () => {
+    const svg = new File(["<svg onload=\"alert(1)\"></svg>"], "x.svg", {
+      type: "image/svg+xml",
+    });
+    await expect(
+      gallery.addGuestGalleryItem(eventSlug, guestToken, svg),
     ).rejects.toThrow();
   });
 

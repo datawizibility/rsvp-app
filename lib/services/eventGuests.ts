@@ -59,7 +59,12 @@ export async function listEventGuests(userId: string, eventId: string) {
     include: {
       contact: true,
       group: true,
-      rsvp: { include: { attendance: { include: { eventFunction: true } } } },
+      rsvp: {
+        include: {
+          attendance: { include: { eventFunction: true } },
+          answers: true,
+        },
+      },
     },
     orderBy: { contact: { name: "asc" } },
   });

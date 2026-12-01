@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { getEventTemplates, listRecipients } from "@/lib/services/messaging";
 import { isWabaConfigured, wabaTemplateName } from "@/lib/messaging/waba";
+import { getRequestOrigin } from "@/lib/utils/origin";
 import { TemplateEditor } from "./TemplateEditor";
 import { SendQueue, type QueueGuest } from "./SendQueue";
 
@@ -21,8 +21,7 @@ export default async function SendPage({
   const templates = await getEventTemplates(userId, eventId);
   const rows = await listRecipients(userId, eventId, "all", "invite");
 
-  const host = (await headers()).get("host") ?? "localhost:3000";
-  const base = `http://${host}`;
+  const base = await getRequestOrigin();
 
   const tokens = await prisma.eventGuest.findMany({
     where: { eventId },

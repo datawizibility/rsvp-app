@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { getEventForUser } from "./events";
+import { isGuestInvitationLive } from "./eventVisibility";
 
 export const MAX_GALLERY_BYTES = 4 * 1024 * 1024;
 
 /**
  * Guests upload from their personal link; everything lands unapproved.
- * Uploads are only accepted while the invitation is published.
+ * Uploads are only accepted while the invitation is live.
  */
 export async function addGuestGalleryItem(
   eventSlug: string,
@@ -15,21 +16,24 @@ export async function addGuestGalleryItem(
 ) {
   const guest = await prisma.eventGuest.findFirst({
     where: { guestToken, event: { slug: eventSlug } },
-    select: { id: true, eventId: true, event: { select: { status: true } } },
+    select: {
+      id: true,
+      eventId: true,
+      event: {
+        select: { status: true, invitation: { select: { published: true } } },
+      },
+    },
   });
   if (!guest) throw new NotFoundError("Invitation not found");
-  if (guest.event.status !== "published") {
+  if (!isGuestInvitationLive(guest.event)) {
     throw new ValidationError("This invitation is not live yet.");
-  }
-  if (!file.type.startsWith("image/")) {
-    throw new ValidationError("Only photos (images) can be shared.");
   }
   if (file.size > MAX_GALLERY_BYTES) {
     throw new ValidationError("Photo must be under 4 MB.");
   }
 
   const { saveUpload } = await import("@/lib/storage/media");
-  const url = await saveUpload(file);
+  const url = await saveUpload(file, { allow: ["image"] });
 
   return prisma.galleryItem.create({
     data: {
@@ -104,6 +108,16 @@ export async function deleteGalleryItem(
   eventId: string,
   itemId: string,
 ) {
-  await getOwnedItem(userId, eventId, itemId);
+  await getEventForUser(userId, eventId);
+  const item = await prisma.galleryItem.findFirst({
+    where: { id: itemId, eventId },
+    select: { url: true },
+  });
+  if (!item) throw new NotFoundError("Photo not found");
+
   await prisma.galleryItem.deleteMany({ where: { id: itemId, eventId } });
+
+  // Best-effort cleanup so deleted photos do not linger in Blob/disk.
+  const { deleteUpload } = await import("@/lib/storage/media");
+  await deleteUpload(item.url);
 }

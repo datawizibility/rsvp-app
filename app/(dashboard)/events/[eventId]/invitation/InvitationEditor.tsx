@@ -183,6 +183,44 @@ export function InvitationEditor({
                 onChange={(e) => setContentField("venueNote", e.target.value)}
               />
             </Field>
+            <Field label="Accommodation note">
+              <Textarea
+                name="accommodationNote"
+                rows={2}
+                value={content.accommodationNote}
+                onChange={(e) =>
+                  setContentField("accommodationNote", e.target.value)
+                }
+                placeholder="Hotel options, check-in times, room blocks…"
+              />
+            </Field>
+            <Field label="Travel note">
+              <Textarea
+                name="travelNote"
+                rows={2}
+                value={content.travelNote}
+                onChange={(e) => setContentField("travelNote", e.target.value)}
+                placeholder="Nearest airport/station, pickups, shuttle timings…"
+              />
+            </Field>
+            <Field label="Gift registry note">
+              <Textarea
+                name="giftNote"
+                rows={2}
+                value={content.giftNote}
+                onChange={(e) => setContentField("giftNote", e.target.value)}
+                placeholder="Registry details or “your presence is our present”…"
+              />
+            </Field>
+            <Field label="Agenda note">
+              <Textarea
+                name="agendaNote"
+                rows={2}
+                value={content.agendaNote}
+                onChange={(e) => setContentField("agendaNote", e.target.value)}
+                placeholder="Running order for the day…"
+              />
+            </Field>
             <Field label="RSVP message">
               <Input
                 name="rsvpMessage"

@@ -9,6 +9,7 @@ export type ImportRow = {
   email: string | null;
   organisation: string | null;
   designation: string | null;
+  city: string | null;
   group: string | null;
   isVip: boolean;
   partySize: number;
@@ -58,6 +59,7 @@ export function analyzeImport(
       email: get(row, "email") || null,
       organisation: get(row, "organisation") || null,
       designation: get(row, "designation") || null,
+      city: get(row, "city") || null,
       group: get(row, "group") || null,
       isVip: VIP_VALUES.has(get(row, "vip").toLowerCase()),
       partySize: Number.isFinite(party) && party > 0 ? party : 1,
