@@ -5,6 +5,8 @@ import { PageTour } from "@/components/tour/PageTour";
 import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { getEventMetrics } from "@/lib/services/dashboard";
+import { getEventVendorSummary } from "@/lib/services/vendors";
+import { formatPaise } from "@/lib/utils/money";
 import { setEventStatusAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +21,8 @@ const EVENT_TOUR_STEPS = [
   },
   {
     target: "module-cards",
-    title: "Five modules, one page",
-    body: "Guests (CSV import + WhatsApp sender), Functions, RSVP questions, the Invitation editor with live preview, and the moderated Guest gallery.",
+    title: "Six modules, one page",
+    body: "Guests (CSV import + WhatsApp sender), Functions, RSVP questions, the Invitation editor, the moderated Guest gallery, and Vendors & payments for quotations and cash/bank spend.",
   },
   {
     target: "rsvp-overview",
@@ -48,6 +50,7 @@ export default async function EventOverviewPage({
   const userId = await requireUserId();
   const event = await getEventDetail(userId, eventId);
   const metrics = await getEventMetrics(userId, eventId);
+  const vendorSummary = await getEventVendorSummary(userId, eventId);
 
   return (
     <div className="space-y-6">
@@ -132,6 +135,18 @@ export default async function EventOverviewPage({
               {event.galleryItems.length === 0
                 ? "No guest photos yet."
                 : `${event.galleryItems.filter((i) => !i.approved).length} awaiting approval.`}
+            </p>
+          </Card>
+        </Link>
+        <Link href={`/events/${eventId}/vendors`}>
+          <Card className="h-full transition hover:border-slate-400">
+            <h3 className="font-semibold text-slate-900">Vendors &amp; payments</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              {vendorSummary.vendorCount === 0
+                ? "Track quotations and cash/bank payments."
+                : `${vendorSummary.vendorCount} vendor${
+                    vendorSummary.vendorCount === 1 ? "" : "s"
+                  } · ${formatPaise(vendorSummary.due)} due`}
             </p>
           </Card>
         </Link>

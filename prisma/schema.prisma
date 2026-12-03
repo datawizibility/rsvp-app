@@ -38,6 +38,44 @@ enum DietaryPreference {
   other
 }
 
+enum VendorCategory {
+  venue
+  catering
+  decor
+  photography
+  videography
+  entertainment
+  transport
+  accommodation
+  printing
+  gifts
+  makeup
+  coordinator
+  other
+}
+
+enum PaymentMode {
+  cash
+  bank_transfer
+  upi
+  cheque
+  card
+  other
+}
+
+enum QuoteStatus {
+  received
+  selected
+  rejected
+}
+
+enum EngagementStatus {
+  quoted
+  confirmed
+  completed
+  cancelled
+}
+
 model User {
   id           String      @id @default(cuid())
   email        String      @unique
@@ -54,6 +92,7 @@ model Workspace {
   owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   contacts  Contact[]
   events    Event[]
+  vendors   Vendor[]
   createdAt DateTime  @default(now())
 
   @@index([ownerId])
@@ -81,31 +120,32 @@ model Contact {
 }
 
 model Event {
-  id            String          @id @default(cuid())
-  workspaceId   String
-  workspace     Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  name          String
-  type          EventType
-  status        EventStatus     @default(draft)
-  startDate     DateTime
-  endDate       DateTime?
-  locationName  String?
-  city          String?
-  coverImageUrl String?
-  hostName      String?
-  contactNumber String?
-  slug          String          @unique
-  publishedAt   DateTime?
-  createdAt     DateTime        @default(now())
+  id               String          @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name             String
+  type             EventType
+  status           EventStatus     @default(draft)
+  startDate        DateTime
+  endDate          DateTime?
+  locationName     String?
+  city             String?
+  coverImageUrl    String?
+  hostName         String?
+  contactNumber    String?
+  slug             String          @unique
+  publishedAt      DateTime?
+  createdAt        DateTime        @default(now())
   inviteTemplate   String?
   reminderTemplate String?
-  functions     EventFunction[]
-  groups        GuestGroup[]
-  eventGuests   EventGuest[]
-  invitation    Invitation?
-  questions     EventQuestion[]
-  rsvps         Rsvp[]
-  galleryItems  GalleryItem[]
+  functions        EventFunction[]
+  groups           GuestGroup[]
+  eventGuests      EventGuest[]
+  invitation       Invitation?
+  questions        EventQuestion[]
+  rsvps            Rsvp[]
+  galleryItems     GalleryItem[]
+  vendors          EventVendor[]
 
   @@index([workspaceId])
 }
@@ -127,34 +167,35 @@ model EventFunction {
   sortOrder    Int              @default(0)
   attendance   RsvpAttendance[]
   invites      FunctionInvite[]
+  vendors      EventVendor[]
 
   @@index([eventId])
 }
 
 model GuestGroup {
-  id     String       @id @default(cuid())
+  id      String       @id @default(cuid())
   eventId String
   event   Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  name   String
-  guests EventGuest[]
+  name    String
+  guests  EventGuest[]
 
   @@unique([eventId, name])
 }
 
 model EventGuest {
-  id                String    @id @default(cuid())
+  id                String           @id @default(cuid())
   eventId           String
-  event             Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  event             Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
   contactId         String
-  contact           Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  contact           Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
   groupId           String?
-  group             GuestGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
-  isVip             Boolean   @default(false)
-  partySize         Int       @default(1)
-  guestToken        String    @unique
+  group             GuestGroup?      @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  isVip             Boolean          @default(false)
+  partySize         Int              @default(1)
+  guestToken        String           @unique
   eventCustomFields Json?
   firstOpenedAt     DateTime?
-  openCount         Int       @default(0)
+  openCount         Int              @default(0)
   lastInvitedAt     DateTime?
   lastRemindedAt    DateTime?
   rsvp              Rsvp?
@@ -219,19 +260,19 @@ model GalleryItem {
 }
 
 model Rsvp {
-  id                    String            @id @default(cuid())
+  id                    String             @id @default(cuid())
   eventId               String
-  event                 Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  eventGuestId          String            @unique
-  eventGuest            EventGuest        @relation(fields: [eventGuestId], references: [id], onDelete: Cascade)
+  event                 Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventGuestId          String             @unique
+  eventGuest            EventGuest         @relation(fields: [eventGuestId], references: [id], onDelete: Cascade)
   status                RsvpStatus
-  adultCount            Int               @default(0)
-  childCount            Int               @default(0)
+  adultCount            Int                @default(0)
+  childCount            Int                @default(0)
   accommodationRequired Boolean?
   travelRequired        Boolean?
   dietaryPreference     DietaryPreference?
   message               String?
-  respondedAt           DateTime          @default(now())
+  respondedAt           DateTime           @default(now())
   attendance            RsvpAttendance[]
   answers               RsvpAnswer[]
   travelArrival         DateTime?
@@ -279,4 +320,89 @@ model RsvpAnswer {
   answer     String
 
   @@unique([rsvpId, questionId])
+}
+
+/// Workspace-level vendor directory. A vendor (caterer, photographer, ...) is
+/// recorded once and then engaged per event via EventVendor, so the same
+/// supplier can be reused across events at different agreed amounts.
+model Vendor {
+  id          String         @id @default(cuid())
+  workspaceId String
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  category    VendorCategory @default(other)
+  contactName String?
+  mobile      String?
+  email       String?
+  address     String?
+  gstin       String?
+  notes       String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  engagements EventVendor[]
+
+  @@index([workspaceId])
+  @@index([workspaceId, name])
+}
+
+/// A vendor engaged for one event (optionally for a specific function).
+/// `agreedAmount` is the committed spend in paise; it is normally set when a
+/// quotation is selected, or entered manually for vendors who don't quote.
+model EventVendor {
+  id           String           @id @default(cuid())
+  eventId      String
+  event        Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  vendorId     String
+  vendor       Vendor           @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  functionId   String?
+  function     EventFunction?   @relation(fields: [functionId], references: [id], onDelete: SetNull)
+  role         String?
+  agreedAmount Int              @default(0)
+  status       EngagementStatus @default(quoted)
+  notes        String?
+  createdAt    DateTime         @default(now())
+  quotes       VendorQuote[]
+  payments     VendorPayment[]
+
+  @@index([eventId])
+  @@index([vendorId])
+}
+
+/// A quotation received from a vendor. Exactly one quote per engagement can be
+/// `selected`; selecting it copies its amount onto EventVendor.agreedAmount.
+model VendorQuote {
+  id            String      @id @default(cuid())
+  eventVendorId String
+  eventVendor   EventVendor @relation(fields: [eventVendorId], references: [id], onDelete: Cascade)
+  amount        Int
+  quoteDate     DateTime
+  reference     String?
+  documentUrl   String?
+  status        QuoteStatus @default(received)
+  notes         String?
+  createdAt     DateTime    @default(now())
+
+  @@index([eventVendorId])
+}
+
+/// Money actually paid to a vendor, in paise. Never hard-deleted once
+/// recorded: voiding sets `voidedAt` so totals stay auditable.
+model VendorPayment {
+  id            String      @id @default(cuid())
+  eventVendorId String
+  eventVendor   EventVendor @relation(fields: [eventVendorId], references: [id], onDelete: Cascade)
+  amount        Int
+  paidAt        DateTime
+  mode          PaymentMode
+  reference     String?
+  paidTo        String?
+  accountLabel  String?
+  receiptUrl    String?
+  notes         String?
+  createdById   String?
+  createdAt     DateTime    @default(now())
+  voidedAt      DateTime?
+  voidedReason  String?
+
+  @@index([eventVendorId, paidAt])
 }

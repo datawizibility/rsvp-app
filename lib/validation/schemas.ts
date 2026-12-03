@@ -105,6 +105,73 @@ export const manualRsvpSchema = z.object({
   travelNotes: z.string().trim().max(500).optional(),
 });
 
+export const vendorCategorySchema = z.enum([
+  "venue",
+  "catering",
+  "decor",
+  "photography",
+  "videography",
+  "entertainment",
+  "transport",
+  "accommodation",
+  "printing",
+  "gifts",
+  "makeup",
+  "coordinator",
+  "other",
+]);
+
+export const paymentModeSchema = z.enum([
+  "cash",
+  "bank_transfer",
+  "upi",
+  "cheque",
+  "card",
+  "other",
+]);
+
+export const engagementStatusSchema = z.enum([
+  "quoted",
+  "confirmed",
+  "completed",
+  "cancelled",
+]);
+
+export const vendorSchema = z.object({
+  name: z.string().trim().min(1).max(160),
+  category: vendorCategorySchema.default("other"),
+  contactName: z.string().trim().max(120).optional().nullable(),
+  mobile: z.string().trim().max(20).optional().nullable(),
+  email: z.string().trim().email().optional().nullable().or(z.literal("")),
+  address: z.string().trim().max(300).optional().nullable(),
+  gstin: z.string().trim().max(20).optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const vendorEngagementSchema = z.object({
+  role: z.string().trim().max(160).optional().nullable(),
+  functionId: z.string().optional().nullable(),
+  status: engagementStatusSchema.optional(),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const vendorQuoteSchema = z.object({
+  amount: z.string().trim().min(1),
+  quoteDate: z.coerce.date(),
+  reference: z.string().trim().max(120).optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const vendorPaymentSchema = z.object({
+  amount: z.string().trim().min(1),
+  paidAt: z.coerce.date(),
+  mode: paymentModeSchema,
+  reference: z.string().trim().max(120).optional().nullable(),
+  paidTo: z.string().trim().max(160).optional().nullable(),
+  accountLabel: z.string().trim().max(80).optional().nullable(),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
 export const invitationSchema = z.object({
   templateKey: z.enum(["royal", "minimal"]),
   content: z.object({
