@@ -6,6 +6,7 @@ import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { getEventMetrics } from "@/lib/services/dashboard";
 import { getEventVendorSummary } from "@/lib/services/vendors";
+import { getBudgetOverview } from "@/lib/services/budget";
 import { formatPaise } from "@/lib/utils/money";
 import { setEventStatusAction } from "./actions";
 
@@ -21,8 +22,8 @@ const EVENT_TOUR_STEPS = [
   },
   {
     target: "module-cards",
-    title: "Six modules, one page",
-    body: "Guests (CSV import + WhatsApp sender), Functions, RSVP questions, the Invitation editor, the moderated Guest gallery, and Vendors & payments for quotations and cash/bank spend.",
+    title: "Seven modules, one page",
+    body: "Guests (CSV import + WhatsApp sender), Functions, RSVP questions, the Invitation editor, the Guest gallery, Vendors & payments, and Budget & payments for the spending envelope.",
   },
   {
     target: "rsvp-overview",
@@ -51,6 +52,11 @@ export default async function EventOverviewPage({
   const event = await getEventDetail(userId, eventId);
   const metrics = await getEventMetrics(userId, eventId);
   const vendorSummary = await getEventVendorSummary(userId, eventId);
+  const budget = await getBudgetOverview(userId, eventId);
+  const budgetUsed =
+    budget.totalAmount > 0
+      ? Math.round((budget.totals.committed / budget.totalAmount) * 100)
+      : 0;
 
   return (
     <div className="space-y-6">
@@ -150,6 +156,113 @@ export default async function EventOverviewPage({
             </p>
           </Card>
         </Link>
+        <Link href={`/events/${eventId}/budget`}>
+          <Card className="h-full transition hover:border-slate-400">
+            <h3 className="font-semibold text-slate-900">Budget &amp; payments</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              {budget.totalAmount === 0
+                ? "Set an envelope and schedule vendor dues."
+                : `${formatPaise(budget.totalAmount)} budget · ${budgetUsed}% committed`}
+            </p>
+          </Card>
+        </Link>
+      </div>
+
+      <div>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">Money</h2>
+          <Link
+            href={`/events/${eventId}/budget`}
+            className="text-xs text-slate-500 underline"
+          >
+            Open budget →
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <MetricCard
+            label="Total budget"
+            value={formatPaise(budget.totalAmount)}
+            sub={budget.totalAmount === 0 ? "Not set yet" : "Planned spend"}
+          />
+          <MetricCard
+            label="Committed"
+            value={formatPaise(budget.totals.committed)}
+            sub={
+              budget.totalAmount === 0
+                ? "From vendor agreements"
+                : `${budgetUsed}% of budget`
+            }
+            tone={budget.totals.overBudget ? "red" : "slate"}
+          />
+          <MetricCard
+            label="Paid"
+            value={formatPaise(budget.totals.paid)}
+            sub={`${formatPaise(budget.totals.cashPaid)} cash · ${formatPaise(
+              budget.totals.bankPaid,
+            )} bank`}
+            tone="green"
+          />
+          <MetricCard
+            label="Left in budget"
+            value={formatPaise(budget.totals.budgetRemaining)}
+            sub={budget.totals.overBudget ? "Over budget" : "Still uncommitted"}
+            tone={budget.totals.budgetRemaining < 0 ? "red" : "indigo"}
+          />
+          <MetricCard
+            label="Due soon"
+            value={formatPaise(
+              budget.dueSummary.upcomingAmount + budget.dueSummary.overdueAmount,
+            )}
+            sub={
+              budget.dueSummary.overdue > 0
+                ? `${budget.dueSummary.overdue} overdue · ${formatPaise(
+                    budget.dueSummary.overdueAmount,
+                  )}`
+                : budget.dueSummary.pending > 0
+                  ? `${budget.dueSummary.pending} scheduled`
+                  : "Nothing scheduled"
+            }
+            tone={budget.dueSummary.overdue > 0 ? "red" : "amber"}
+          />
+        </div>
+
+        {budget.dueSummary.pending > 0 && (
+          <Card className="mt-3">
+            <h3 className="mb-2 text-sm font-semibold text-slate-900">
+              Next vendor payments
+            </h3>
+            <ul className="divide-y divide-slate-100 text-sm">
+              {budget.dues
+                .filter((due) => due.status === "pending")
+                .slice(0, 4)
+                .map((due) => (
+                  <li
+                    key={due.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2"
+                  >
+                    <Link
+                      href={`/events/${eventId}/vendors/${due.eventVendorId}`}
+                      className="font-medium text-slate-900 underline"
+                    >
+                      {due.vendorName}
+                    </Link>
+                    <span className="text-slate-500">
+                      {due.label ? `${due.label} · ` : ""}
+                      {due.dueDate.toLocaleDateString()}
+                      {due.overdue && (
+                        <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
+                          Overdue
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-medium text-slate-900">
+                      {formatPaise(due.amount)}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </Card>
+        )}
       </div>
 
       <div data-tour="rsvp-overview">

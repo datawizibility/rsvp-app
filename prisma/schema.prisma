@@ -76,6 +76,12 @@ enum EngagementStatus {
   cancelled
 }
 
+enum DueStatus {
+  pending
+  settled
+  waived
+}
+
 model User {
   id           String      @id @default(cuid())
   email        String      @unique
@@ -146,6 +152,7 @@ model Event {
   rsvps            Rsvp[]
   galleryItems     GalleryItem[]
   vendors          EventVendor[]
+  budget           EventBudget?
 
   @@index([workspaceId])
 }
@@ -363,6 +370,7 @@ model EventVendor {
   createdAt    DateTime         @default(now())
   quotes       VendorQuote[]
   payments     VendorPayment[]
+  dues         VendorDue[]
 
   @@index([eventId])
   @@index([vendorId])
@@ -405,4 +413,51 @@ model VendorPayment {
   voidedReason  String?
 
   @@index([eventVendorId, paidAt])
+}
+
+/// The event's spending envelope, in paise. One row per event; created lazily
+/// the first time a total or a budget line is saved.
+model EventBudget {
+  id          String       @id @default(cuid())
+  eventId     String       @unique
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  totalAmount Int          @default(0)
+  notes       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  lines       BudgetLine[]
+}
+
+/// An allocation inside the event budget. `category` ties the line to vendors
+/// of that category so committed/paid roll up automatically; a line with no
+/// category is a custom bucket (gifts, priest, contingency) that has no vendor.
+model BudgetLine {
+  id              String          @id @default(cuid())
+  budgetId        String
+  budget          EventBudget     @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  category        VendorCategory?
+  label           String?
+  allocatedAmount Int             @default(0)
+  sortOrder       Int             @default(0)
+  createdAt       DateTime        @default(now())
+
+  @@unique([budgetId, category])
+  @@index([budgetId])
+}
+
+/// A planned payment against a vendor engagement (advance, instalment, balance).
+/// This is a plan, not money: actual cash movement stays in VendorPayment.
+model VendorDue {
+  id            String      @id @default(cuid())
+  eventVendorId String
+  eventVendor   EventVendor @relation(fields: [eventVendorId], references: [id], onDelete: Cascade)
+  label         String?
+  amount        Int
+  dueDate       DateTime
+  status        DueStatus   @default(pending)
+  settledAt     DateTime?
+  notes         String?
+  createdAt     DateTime    @default(now())
+
+  @@index([eventVendorId, dueDate])
 }

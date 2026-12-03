@@ -4,9 +4,11 @@ import { ConfirmActionButton } from "@/components/ConfirmActionButton";
 import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { getEventVendor } from "@/lib/services/vendors";
+import { isOverdue } from "@/lib/services/budget";
 import { formatPaise, paiseToRupees } from "@/lib/utils/money";
-import { deleteQuoteAction, selectQuoteAction } from "../actions";
+import { deleteQuoteAction, selectQuoteAction, deleteDueAction, setDueStatusAction } from "../actions";
 import { AddQuoteForm } from "./AddQuoteForm";
+import { AddDueForm } from "./AddDueForm";
 import { EditEngagementForm } from "./EditEngagementForm";
 import { RecordPaymentForm } from "./RecordPaymentForm";
 import { RemoveVendorButton } from "./RemoveVendorButton";
@@ -22,6 +24,9 @@ const STATUS_STYLES: Record<string, string> = {
   received: "bg-slate-100 text-slate-600",
   selected: "bg-green-50 text-green-700",
   rejected: "bg-red-50 text-red-700",
+  pending: "bg-amber-50 text-amber-700",
+  settled: "bg-green-50 text-green-700",
+  waived: "bg-slate-100 text-slate-600",
 };
 
 const MODE_LABELS: Record<string, string> = {
@@ -56,8 +61,11 @@ export default async function VendorDetailPage({
     row.agreedAmount > 0
       ? Math.min(100, Math.round((row.paid / row.agreedAmount) * 100))
       : 0;
-  const suggestedAmount =
-    row.due > 0 ? String(paiseToRupees(row.due)) : "";
+  const pendingDues = row.dues.filter((due) => due.status === "pending");
+  const overdueDues = pendingDues.filter((due) => isOverdue(due));
+  const scheduledTotal = pendingDues.reduce((total, due) => total + due.amount, 0);
+  const unscheduled = row.due - scheduledTotal;
+  const suggestedAmount = unscheduled > 0 ? String(paiseToRupees(unscheduled)) : "";
 
   return (
     <div className="space-y-6">
@@ -222,6 +230,152 @@ export default async function VendorDetailPage({
               eventId={eventId}
               eventVendorId={eventVendorId}
               today={today}
+            />
+          </div>
+        </details>
+      </Card>
+
+      <Card>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-slate-900">Payment schedule</h3>
+          <span
+            className={`text-xs ${
+              overdueDues.length > 0 ? "font-medium text-red-600" : "text-slate-400"
+            }`}
+          >
+            {overdueDues.length > 0
+              ? `${overdueDues.length} overdue`
+              : pendingDues.length > 0
+                ? `${formatPaise(scheduledTotal)} scheduled`
+                : "Nothing scheduled"}
+          </span>
+        </div>
+
+        {row.dues.length === 0 ? (
+          <p className="text-sm text-slate-400">
+            No advances or balances scheduled yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100 text-sm">
+            {row.dues.map((due) => {
+              const overdue = isOverdue(due);
+              return (
+                <li key={due.id} className="py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span
+                        className={`font-medium ${
+                          due.status === "settled"
+                            ? "text-slate-400 line-through"
+                            : "text-slate-900"
+                        }`}
+                      >
+                        {formatPaise(due.amount)}
+                      </span>
+                      <span className="ml-2 text-slate-500">
+                        {due.label ? `${due.label} · ` : ""}
+                        {due.dueDate.toLocaleDateString()}
+                      </span>
+                      <span
+                        className={`ml-2 rounded-full px-2 py-0.5 text-xs font-medium capitalize ${
+                          STATUS_STYLES[due.status] ?? "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {due.status}
+                      </span>
+                      {overdue && (
+                        <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
+                          Overdue
+                        </span>
+                      )}
+                      {due.notes ? (
+                        <div className="text-xs text-slate-400">{due.notes}</div>
+                      ) : null}
+                      {due.settledAt ? (
+                        <div className="text-xs text-slate-400">
+                          Marked {due.status} on {due.settledAt.toLocaleDateString()}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center gap-3 text-xs">
+                      {due.status === "pending" ? (
+                        <>
+                          <form action={setDueStatusAction}>
+                            <input type="hidden" name="eventId" value={eventId} />
+                            <input
+                              type="hidden"
+                              name="eventVendorId"
+                              value={eventVendorId}
+                            />
+                            <input type="hidden" name="dueId" value={due.id} />
+                            <input type="hidden" name="status" value="settled" />
+                            <button type="submit" className="text-slate-900 underline">
+                              Mark settled
+                            </button>
+                          </form>
+                          <form action={setDueStatusAction}>
+                            <input type="hidden" name="eventId" value={eventId} />
+                            <input
+                              type="hidden"
+                              name="eventVendorId"
+                              value={eventVendorId}
+                            />
+                            <input type="hidden" name="dueId" value={due.id} />
+                            <input type="hidden" name="status" value="waived" />
+                            <button type="submit" className="text-slate-500 underline">
+                              Waive
+                            </button>
+                          </form>
+                        </>
+                      ) : (
+                        <form action={setDueStatusAction}>
+                          <input type="hidden" name="eventId" value={eventId} />
+                          <input
+                            type="hidden"
+                            name="eventVendorId"
+                            value={eventVendorId}
+                          />
+                          <input type="hidden" name="dueId" value={due.id} />
+                          <input type="hidden" name="status" value="pending" />
+                          <button type="submit" className="text-slate-500 underline">
+                            Reopen
+                          </button>
+                        </form>
+                      )}
+                      <ConfirmActionButton
+                        action={deleteDueAction}
+                        fields={{
+                          eventId,
+                          eventVendorId,
+                          dueId: due.id,
+                        }}
+                        label="Delete"
+                        message="Delete this scheduled payment?"
+                      />
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <p className="mt-3 text-xs text-slate-400">
+          A schedule is a plan. Record the actual money under Payments below so
+          paid totals and the cash/bank split stay accurate.
+        </p>
+
+        <details className="mt-3">
+          <summary className="cursor-pointer text-xs text-slate-500">
+            Add a scheduled payment
+          </summary>
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            <AddDueForm
+              eventId={eventId}
+              eventVendorId={eventVendorId}
+              today={today}
+              suggestedAmount={suggestedAmount}
             />
           </div>
         </details>

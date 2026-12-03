@@ -48,6 +48,7 @@ const engagementInclude = {
   function: { select: { id: true, name: true } },
   quotes: { orderBy: { createdAt: "desc" as const } },
   payments: { orderBy: { paidAt: "desc" as const } },
+  dues: { orderBy: { dueDate: "asc" as const } },
 };
 
 type PaymentForSummary = { amount: number; mode: string; voidedAt: Date | null };

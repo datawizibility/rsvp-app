@@ -7,6 +7,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { saveUpload } from "@/lib/storage/media";
 import { rupeesToPaise } from "@/lib/utils/money";
 import {
+  vendorDueSchema,
   vendorEngagementSchema,
   vendorPaymentSchema,
   vendorQuoteSchema,
@@ -22,6 +23,11 @@ import {
   updateEngagement,
   voidPayment,
 } from "@/lib/services/vendors";
+import {
+  addVendorDue,
+  deleteVendorDue,
+  setDueStatus,
+} from "@/lib/services/budget";
 
 export type VendorFormState = { error?: string; success?: string } | null;
 
@@ -43,6 +49,7 @@ function knownErrorMessage(error: unknown): string | null {
 
 function revalidateVendor(eventId: string, eventVendorId?: string) {
   revalidatePath(`/events/${eventId}`);
+  revalidatePath(`/events/${eventId}/budget`);
   revalidatePath(`/events/${eventId}/vendors`);
   if (eventVendorId) {
     revalidatePath(`/events/${eventId}/vendors/${eventVendorId}`);
@@ -328,4 +335,73 @@ export async function voidPaymentAction(
 
   revalidateVendor(eventId, eventVendorId);
   return { success: "Payment voided." };
+}
+
+// ---------------------------------------------------------------------------
+// Payment schedule (dues)
+// ---------------------------------------------------------------------------
+
+export async function addDueAction(
+  _prev: VendorFormState,
+  formData: FormData,
+): Promise<VendorFormState> {
+  const userId = await requireUserId();
+  const eventId = String(formData.get("eventId"));
+  const eventVendorId = String(formData.get("eventVendorId"));
+
+  const amount = rupeesToPaise(field(formData, "amount"));
+  if (amount === null || amount <= 0) {
+    return { error: "Enter a scheduled amount greater than zero." };
+  }
+
+  const parsed = vendorDueSchema.safeParse({
+    label: field(formData, "label"),
+    amount: field(formData, "amount") ?? "",
+    dueDate: field(formData, "dueDate") ?? "",
+    notes: field(formData, "notes"),
+  });
+  if (!parsed.success) {
+    return { error: "Please check the amount and due date." };
+  }
+
+  try {
+    await addVendorDue(userId, eventId, eventVendorId, {
+      label: parsed.data.label,
+      amount,
+      dueDate: parsed.data.dueDate,
+      notes: parsed.data.notes,
+    });
+  } catch (error) {
+    const message = knownErrorMessage(error);
+    if (message) return { error: message };
+    throw error;
+  }
+
+  revalidateVendor(eventId, eventVendorId);
+  return { success: "Scheduled payment added." };
+}
+
+export async function setDueStatusAction(formData: FormData) {
+  const userId = await requireUserId();
+  const eventId = String(formData.get("eventId"));
+  const eventVendorId = String(formData.get("eventVendorId"));
+  const dueId = String(formData.get("dueId"));
+  const status = String(formData.get("status"));
+
+  if (status !== "pending" && status !== "settled" && status !== "waived") {
+    throw new ValidationError("Unknown payment status.");
+  }
+
+  await setDueStatus(userId, eventId, dueId, status);
+  revalidateVendor(eventId, eventVendorId);
+}
+
+export async function deleteDueAction(formData: FormData) {
+  const userId = await requireUserId();
+  const eventId = String(formData.get("eventId"));
+  const eventVendorId = String(formData.get("eventVendorId"));
+  const dueId = String(formData.get("dueId"));
+
+  await deleteVendorDue(userId, eventId, dueId);
+  revalidateVendor(eventId, eventVendorId);
 }

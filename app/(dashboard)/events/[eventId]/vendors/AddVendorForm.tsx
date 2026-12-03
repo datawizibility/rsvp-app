@@ -5,26 +5,10 @@ import { addVendorAction, type VendorFormState } from "./actions";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Card";
 import { Input, Select } from "@/components/ui/Input";
-
-export const VENDOR_CATEGORIES = [
-  "venue",
-  "catering",
-  "decor",
-  "photography",
-  "videography",
-  "entertainment",
-  "transport",
-  "accommodation",
-  "printing",
-  "gifts",
-  "makeup",
-  "coordinator",
-  "other",
-] as const;
-
-function label(value: string) {
-  return value[0].toUpperCase() + value.slice(1);
-}
+import {
+  VENDOR_CATEGORIES,
+  vendorCategoryLabel,
+} from "@/lib/utils/vendorCategories";
 
 export function AddVendorForm({
   eventId,
@@ -79,7 +63,7 @@ export function AddVendorForm({
             <option value="">Choose a vendor…</option>
             {vendors.map((vendor) => (
               <option key={vendor.id} value={vendor.id}>
-                {vendor.name} · {label(vendor.category)}
+                {vendor.name} · {vendorCategoryLabel(vendor.category)}
               </option>
             ))}
           </Select>
@@ -93,7 +77,7 @@ export function AddVendorForm({
             <Select name="category" defaultValue="catering">
               {VENDOR_CATEGORIES.map((category) => (
                 <option key={category} value={category}>
-                  {label(category)}
+                  {vendorCategoryLabel(category)}
                 </option>
               ))}
             </Select>

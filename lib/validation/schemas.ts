@@ -172,6 +172,24 @@ export const vendorPaymentSchema = z.object({
   notes: z.string().trim().max(1000).optional().nullable(),
 });
 
+export const budgetSchema = z.object({
+  totalAmount: z.string().trim().min(1),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
+export const budgetLineSchema = z.object({
+  category: vendorCategorySchema.optional().nullable(),
+  label: z.string().trim().max(120).optional().nullable(),
+  allocatedAmount: z.string().trim().min(1),
+});
+
+export const vendorDueSchema = z.object({
+  label: z.string().trim().max(120).optional().nullable(),
+  amount: z.string().trim().min(1),
+  dueDate: z.coerce.date(),
+  notes: z.string().trim().max(1000).optional().nullable(),
+});
+
 export const invitationSchema = z.object({
   templateKey: z.enum(["royal", "minimal"]),
   content: z.object({
