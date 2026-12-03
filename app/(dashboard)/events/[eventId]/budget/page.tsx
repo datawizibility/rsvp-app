@@ -64,11 +64,13 @@ export default async function BudgetPage({
           label="Allocated"
           value={formatPaise(totals.allocated)}
           sub={
-            totals.unallocated === 0
-              ? "Fully allocated"
-              : `${formatPaise(Math.abs(totals.unallocated))} ${
-                  totals.unallocated > 0 ? "unallocated" : "over-allocated"
-                }`
+            budget.totalAmount === 0
+              ? "Set a budget first"
+              : totals.unallocated === 0
+                ? "Fully allocated"
+                : `${formatPaise(Math.abs(totals.unallocated))} ${
+                    totals.unallocated > 0 ? "unallocated" : "over-allocated"
+                  }`
           }
           tone={totals.unallocated < 0 ? "amber" : "slate"}
         />
