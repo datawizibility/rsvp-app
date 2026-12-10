@@ -108,6 +108,23 @@ export default async function EventOverviewPage({
             </p>
           </Card>
         </Link>
+        <Link href={`/events/${eventId}/arrivals`}>
+          <Card className="h-full transition hover:border-slate-400">
+            <h3 className="font-semibold text-slate-900">Arrivals board</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Flights by date and airport, with pickups.
+            </p>
+          </Card>
+        </Link>
+        <Link href={`/events/${eventId}/calls`}>
+          <Card className="h-full transition hover:border-slate-400">
+            <h3 className="font-semibold text-slate-900">Call list</h3>
+            <p className="mt-1 text-sm text-slate-500">
+              {metrics.pending} guest{metrics.pending === 1 ? "" : "s"} yet to
+              confirm · call and mark them off.
+            </p>
+          </Card>
+        </Link>
         <Link href={`/events/${eventId}/functions`}>
           <Card className="h-full transition hover:border-slate-400">
             <h3 className="font-semibold text-slate-900">Functions</h3>

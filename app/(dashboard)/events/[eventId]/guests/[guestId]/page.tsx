@@ -6,6 +6,7 @@ import { DeleteGuestButton } from "@/components/DeleteGuestButton";
 import { requireUserId } from "@/lib/session";
 import { getEventDetail } from "@/lib/services/events";
 import { getEventGuestDetail, visibleFunctions } from "@/lib/services/eventGuests";
+import { normalizeAttendees, normalizeTravelLegs } from "@/lib/types/guestTravel";
 import { getRequestOrigin } from "@/lib/utils/origin";
 import { EditGuestForm } from "./EditGuestForm";
 import { FunctionInvitesForm } from "./FunctionInvitesForm";
@@ -33,6 +34,8 @@ export default async function GuestDetailPage({
     guest.rsvp?.attendance
       .filter((a) => a.attending)
       .map((a) => a.eventFunction.name) ?? [];
+  const attendees = normalizeAttendees(guest.rsvp?.attendees);
+  const travelLegs = normalizeTravelLegs(guest.rsvp?.travelLegs);
 
   const fmt = (date: Date | null) =>
     date?.toLocaleString("en-IN", {
@@ -48,6 +51,11 @@ export default async function GuestDetailPage({
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
       date.getDate(),
     )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+  const fmtLegAt = (value: string) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return fmt(date) ?? value;
   };
 
   const invitedFunctionIds = guest.functionInvites.map((i) => i.eventFunctionId);
@@ -178,6 +186,22 @@ export default async function GuestDetailPage({
                 {guest.rsvp.dietaryPreference ?? "—"}
               </dd>
             </div>
+            {attendees.length > 0 && (
+              <div className="sm:col-span-3">
+                <dt className="text-slate-500">Coming ({attendees.length})</dt>
+                <dd className="mt-1 flex flex-wrap gap-2">
+                  {attendees.map((person) => (
+                    <span
+                      key={`${person.name}-${person.age}`}
+                      className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700"
+                    >
+                      {person.name} · {person.age}
+                      {person.age <= 12 ? " (child)" : ""}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            )}
             <div className="sm:col-span-3">
               <dt className="text-slate-500">Functions</dt>
               <dd className="font-medium text-slate-900">
@@ -186,8 +210,14 @@ export default async function GuestDetailPage({
             </div>
             {guest.rsvp.message && (
               <div className="sm:col-span-3">
-                <dt className="text-slate-500">Note</dt>
+                <dt className="text-slate-500">Message from guest</dt>
                 <dd className="font-medium text-slate-900">{guest.rsvp.message}</dd>
+              </div>
+            )}
+            {guest.rsvp.plannerNote && (
+              <div className="sm:col-span-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <dt className="text-amber-700">Planner note (private)</dt>
+                <dd className="font-medium text-slate-900">{guest.rsvp.plannerNote}</dd>
               </div>
             )}
             {guest.rsvp.answers.length > 0 && (
@@ -210,68 +240,109 @@ export default async function GuestDetailPage({
                 </dd>
               </div>
             )}
-            {(guest.rsvp.travelArrival ||
-              guest.rsvp.travelDeparture ||
-              guest.rsvp.travelFlightNumber ||
-              guest.rsvp.travelPickup ||
-              guest.rsvp.travelDrop) && (
-              <>
-                <div>
-                  <dt className="text-slate-500">Arrival</dt>
-                  <dd className="font-medium text-slate-900">
-                    {fmt(guest.rsvp.travelArrival) ?? "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Departure</dt>
-                  <dd className="font-medium text-slate-900">
-                    {fmt(guest.rsvp.travelDeparture) ?? "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Flight / train</dt>
-                  <dd className="font-medium text-slate-900">
-                    {guest.rsvp.travelFlightNumber ?? "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Travelling</dt>
-                  <dd className="font-medium text-slate-900">
-                    {guest.rsvp.travelTravellers ?? "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Pickup / drop</dt>
-                  <dd className="font-medium text-slate-900">
-                    {[guest.rsvp.travelPickup ? "pickup" : null, guest.rsvp.travelDrop ? "drop" : null]
-                      .filter(Boolean)
-                      .join(" + ") || "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Ticket</dt>
-                  <dd className="font-medium text-slate-900">
-                    {guest.rsvp.travelTicketUrl ? (
-                      <a
-                        href={guest.rsvp.travelTicketUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline"
-                      >
-                        View file
-                      </a>
-                    ) : (
-                      "—"
-                    )}
-                  </dd>
-                </div>
-                {guest.rsvp.travelNotes && (
-                  <div className="sm:col-span-3">
-                    <dt className="text-slate-500">Travel notes</dt>
-                    <dd className="font-medium text-slate-900">{guest.rsvp.travelNotes}</dd>
+            {travelLegs.length > 0 ? (
+              <div className="sm:col-span-3">
+                <dt className="text-slate-500">Flights &amp; trains</dt>
+                <dd className="mt-2 space-y-2">
+                  {travelLegs.map((leg, index) => (
+                    <div
+                      key={`${leg.direction}-${leg.at}-${index}`}
+                      className="rounded-lg border border-slate-200 p-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium capitalize text-slate-900">
+                          {leg.direction} · {leg.city}
+                          {leg.airportCode ? ` (${leg.airportCode})` : ""}
+                        </span>
+                        <span className="text-slate-500">{fmtLegAt(leg.at)}</span>
+                      </div>
+                      <p className="mt-1 text-slate-600">
+                        {leg.flightNumber || "Flight/train not given"} ·{" "}
+                        {leg.travellers} travelling
+                        {leg.pickup ? " · pickup" : ""}
+                        {leg.drop ? " · drop" : ""}
+                      </p>
+                      {leg.ticketUrl && (
+                        <a
+                          href={leg.ticketUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-block text-sm underline"
+                        >
+                          View ticket
+                        </a>
+                      )}
+                      {leg.notes && (
+                        <p className="mt-1 text-xs text-slate-500">{leg.notes}</p>
+                      )}
+                    </div>
+                  ))}
+                </dd>
+              </div>
+            ) : (
+              (guest.rsvp.travelArrival ||
+                guest.rsvp.travelDeparture ||
+                guest.rsvp.travelFlightNumber ||
+                guest.rsvp.travelPickup ||
+                guest.rsvp.travelDrop) && (
+                <>
+                  <div>
+                    <dt className="text-slate-500">Arrival</dt>
+                    <dd className="font-medium text-slate-900">
+                      {fmt(guest.rsvp.travelArrival) ?? "—"}
+                    </dd>
                   </div>
-                )}
-              </>
+                  <div>
+                    <dt className="text-slate-500">Departure</dt>
+                    <dd className="font-medium text-slate-900">
+                      {fmt(guest.rsvp.travelDeparture) ?? "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Flight / train</dt>
+                    <dd className="font-medium text-slate-900">
+                      {guest.rsvp.travelFlightNumber ?? "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Travelling</dt>
+                    <dd className="font-medium text-slate-900">
+                      {guest.rsvp.travelTravellers ?? "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Pickup / drop</dt>
+                    <dd className="font-medium text-slate-900">
+                      {[guest.rsvp.travelPickup ? "pickup" : null, guest.rsvp.travelDrop ? "drop" : null]
+                        .filter(Boolean)
+                        .join(" + ") || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Ticket</dt>
+                    <dd className="font-medium text-slate-900">
+                      {guest.rsvp.travelTicketUrl ? (
+                        <a
+                          href={guest.rsvp.travelTicketUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="underline"
+                        >
+                          View file
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </dd>
+                  </div>
+                  {guest.rsvp.travelNotes && (
+                    <div className="sm:col-span-3">
+                      <dt className="text-slate-500">Travel notes</dt>
+                      <dd className="font-medium text-slate-900">{guest.rsvp.travelNotes}</dd>
+                    </div>
+                  )}
+                </>
+              )
             )}
           </dl>
         ) : (
@@ -310,6 +381,10 @@ export default async function GuestDetailPage({
               accommodationRequired: guest.rsvp?.accommodationRequired ?? false,
               travelRequired: guest.rsvp?.travelRequired ?? false,
               message: guest.rsvp?.message ?? "",
+              plannerNote: guest.rsvp?.plannerNote ?? "",
+              attendeesText: attendees
+                .map((person) => `${person.name}, ${person.age}`)
+                .join("\n"),
               travelArrival: toLocalInput(guest.rsvp?.travelArrival ?? null),
               travelDeparture: toLocalInput(guest.rsvp?.travelDeparture ?? null),
               travelFlightNumber: guest.rsvp?.travelFlightNumber ?? "",

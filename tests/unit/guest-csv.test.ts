@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { buildGuestCsv, type GuestExportRow } from "@/lib/services/export/guestCsv";
 
 const BASE =
-  "Name,Mobile,Email,Organisation,Designation,City,Group,VIP,Party Size,RSVP,Adults,Children,Diet,Accommodation,Travel,Arrival,Departure,Flight/Train,Travellers,Pickup,Drop,Ticket,Travel Notes";
+  "Name,Mobile,Email,Organisation,Designation,City,Group,VIP,Party Size,RSVP,Adults,Children,Attendees,Diet,Accommodation,Travel,Travel Legs,Arrival,Departure,Flight/Train,Travellers,Pickup,Drop,Ticket,Travel Notes";
 
 const row = (over: Partial<GuestExportRow> = {}): GuestExportRow => ({
   name: "Rahul Sharma",
@@ -49,8 +49,8 @@ describe("buildGuestCsv", () => {
       "Sangeet",
     ]);
     const cells = csv.split("\n")[1].split(",");
-    expect(cells[23]).toBe("no"); // Mehendi
-    expect(cells[24]).toBe("yes"); // Sangeet
+    expect(cells[25]).toBe("no"); // Mehendi
+    expect(cells[26]).toBe("yes"); // Sangeet
   });
 
   it("writes travel details including the ticket link", () => {
@@ -110,8 +110,48 @@ describe("buildGuestCsv", () => {
     );
     expect(csv.split("\n")[0]).toContain("Meal choice,Song request,Opened");
     const cells = csv.split("\n")[1].split(",");
-    expect(cells[23]).toBe("Jain");
-    expect(cells[24]).toBe("");
+    expect(cells[25]).toBe("Jain");
+    expect(cells[26]).toBe("");
+  });
+
+  it("writes named attendees and every travel leg", () => {
+    const csv = buildGuestCsv(
+      [
+        row({
+          attendees: [
+            { name: "Asha", age: 34 },
+            { name: "Vihaan", age: 7 },
+          ],
+          travelLegs: [
+            {
+              direction: "arrival",
+              city: "Kolkata",
+              airportCode: "CCU",
+              flightNumber: "6E 234",
+              at: "2026-12-10T08:30",
+              travellers: 2,
+              pickup: true,
+              drop: false,
+            },
+            {
+              direction: "departure",
+              city: "Delhi",
+              airportCode: "DEL",
+              flightNumber: "AI 806",
+              at: "2026-12-12T20:00",
+              travellers: 2,
+              pickup: false,
+              drop: true,
+            },
+          ],
+        }),
+      ],
+      [],
+    );
+    const body = csv.split("\n")[1];
+    expect(body).toContain("Asha (34); Vihaan (7)");
+    expect(body).toContain("arrival Kolkata CCU 6E 234");
+    expect(body).toContain("departure Delhi DEL AI 806");
   });
 
   it("writes one line per guest", () => {

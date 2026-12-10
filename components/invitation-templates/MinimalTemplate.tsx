@@ -2,7 +2,15 @@ import { formatDate, formatDayMonth, type InvitationView } from "./types";
 import { GuestPhotoUploadBlock } from "./GuestPhotoUploadBlock";
 
 export function MinimalTemplate({ view }: { view: InvitationView }) {
-  const { content, sections, functions, media, guestMedia = [], guestUpload } = view;
+  const {
+    content,
+    sections,
+    functions,
+    media,
+    guestMedia = [],
+    guestUpload,
+    albumOpen = false,
+  } = view;
 
   return (
     <div className="bg-white text-slate-800">
@@ -73,6 +81,12 @@ export function MinimalTemplate({ view }: { view: InvitationView }) {
           </Block>
         )}
 
+        {sections.outfit && content.outfitNote && (
+          <Block title="What to wear">
+            <p className="whitespace-pre-line">{content.outfitNote}</p>
+          </Block>
+        )}
+
         {sections.gallery && media.length > 0 && (
           <Block title="Gallery">
             <div className="grid grid-cols-2 gap-2">
@@ -118,7 +132,7 @@ export function MinimalTemplate({ view }: { view: InvitationView }) {
         )}
 
         {sections.accommodation && content.accommodationNote && (
-          <Block title="Accommodation">
+          <Block title="Where to stay">
             <p className="whitespace-pre-line">{content.accommodationNote}</p>
           </Block>
         )}
@@ -142,30 +156,27 @@ export function MinimalTemplate({ view }: { view: InvitationView }) {
           </Block>
         )}
 
-        {guestMedia.length > 0 && (
-          <Block title="Shared photos">
-            <div className="grid grid-cols-3 gap-2">
-              {guestMedia.map((m) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={m.url}
-                  src={m.url}
-                  alt="Shared by a guest"
-                  className="aspect-square w-full rounded object-cover"
-                />
-              ))}
-            </div>
+        {albumOpen && (guestMedia.length > 0 || guestUpload) && (
+          <Block title={guestMedia.length > 0 ? "Shared photos" : "Share your photos"}>
+            {guestMedia.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2">
+                {guestMedia.map((m) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={m.url}
+                    src={m.url}
+                    alt="Shared by a guest"
+                    className="aspect-square w-full rounded object-cover"
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-slate-500">
+                Captured a moment with us? Share it with the hosts — approved
+                photos appear here.
+              </p>
+            )}
             {guestUpload && <GuestPhotoUploadBlock variant="minimal" {...guestUpload} />}
-          </Block>
-        )}
-
-        {guestMedia.length === 0 && guestUpload && (
-          <Block title="Share your photos">
-            <p className="text-slate-500">
-              Captured a moment with us? Share it with the hosts — approved
-              photos appear here.
-            </p>
-            <GuestPhotoUploadBlock variant="minimal" {...guestUpload} />
           </Block>
         )}
 

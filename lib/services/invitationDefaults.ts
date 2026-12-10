@@ -12,6 +12,7 @@ export const DEFAULT_CONTENT = {
   venueNote: "",
   accommodationNote: "",
   travelNote: "",
+  outfitNote: "",
   giftNote: "",
   agendaNote: "",
 };
@@ -24,12 +25,14 @@ export const DEFAULT_SECTIONS = {
   venue: true,
   directions: true,
   dressCode: true,
-  accommodation: false,
+  outfit: true,
+  accommodation: true,
   travel: false,
   rsvp: true,
   contact: true,
   giftRegistry: false,
   agenda: false,
+  guestAlbum: true,
 };
 
 export type InvitationContent = typeof DEFAULT_CONTENT;

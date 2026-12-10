@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { getEventDetail } from "@/lib/services/events";
 import { listEventGuests } from "@/lib/services/eventGuests";
 import { buildGuestCsv, type GuestExportRow } from "@/lib/services/export/guestCsv";
+import { normalizeAttendees, normalizeTravelLegs } from "@/lib/types/guestTravel";
 import { getRequestOrigin } from "@/lib/utils/origin";
 
 export const dynamic = "force-dynamic";
@@ -44,9 +45,11 @@ export async function GET(
     rsvpStatus: guest.rsvp?.status ?? "",
     adults: guest.rsvp?.adultCount ?? 0,
     children: guest.rsvp?.childCount ?? 0,
+    attendees: normalizeAttendees(guest.rsvp?.attendees),
     dietaryPreference: guest.rsvp?.dietaryPreference ?? null,
     accommodation: guest.rsvp?.accommodationRequired ?? null,
     travel: guest.rsvp?.travelRequired ?? null,
+    travelLegs: normalizeTravelLegs(guest.rsvp?.travelLegs),
     travelArrival: guest.rsvp?.travelArrival ?? null,
     travelDeparture: guest.rsvp?.travelDeparture ?? null,
     travelFlightNumber: guest.rsvp?.travelFlightNumber ?? null,

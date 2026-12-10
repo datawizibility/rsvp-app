@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUserId } from "@/lib/session";
-import { deleteEvent, setEventStatus, updateEvent } from "@/lib/services/events";
+import {
+  deleteEvent,
+  getEventDetail,
+  setEventStatus,
+  updateEvent,
+} from "@/lib/services/events";
 import {
   createFunction,
   deleteFunction,
@@ -12,8 +17,10 @@ import {
 import {
   addEventGuest,
   deleteEventGuest,
+  getEventGuestDetail,
   setGuestFunctionInvites,
   updateEventGuest,
+  visibleFunctions,
 } from "@/lib/services/eventGuests";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import {
@@ -36,6 +43,24 @@ export type FormState = { error?: string; success?: string } | null;
 function field(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
+/**
+ * One attendee per line, "Name, age". Empty input means "leave the guest's
+ * existing list alone" rather than "nobody is coming".
+ */
+function parseAttendeeLines(value: string | null) {
+  if (!value) return undefined;
+  const rows = value
+    .split(/\r?\n/)
+    .map((line) => {
+      const [name, age] = line.split(",").map((part) => part.trim());
+      const parsedAge = Number(age);
+      if (!name || !Number.isFinite(parsedAge)) return null;
+      return { name: name.slice(0, 120), age: Math.round(parsedAge) };
+    })
+    .filter((row): row is { name: string; age: number } => row !== null);
+  return rows.length > 0 ? rows : undefined;
 }
 
 export async function addGuestAction(
@@ -262,8 +287,10 @@ export async function recordManualRsvpAction(
     functions: formData.getAll("functions").map(String),
     accommodationRequired: formData.get("accommodationRequired") === "on",
     travelRequired: formData.get("travelRequired") === "on",
-    dietaryPreference: field(formData, "dietaryPreference"),
-    message: field(formData, "message"),
+    dietaryPreference: field(formData, "dietaryPreference") ?? undefined,
+    message: field(formData, "message") ?? undefined,
+    plannerNote: field(formData, "plannerNote") ?? undefined,
+    attendees: parseAttendeeLines(field(formData, "attendeesText")),
     travelArrival: field(formData, "travelArrival") ?? undefined,
     travelDeparture: field(formData, "travelDeparture") ?? undefined,
     travelFlightNumber: field(formData, "travelFlightNumber") ?? undefined,
@@ -293,6 +320,52 @@ export async function recordManualRsvpAction(
   revalidatePath(`/events/${eventId}/guests`);
   revalidatePath(`/events/${eventId}`);
   return { success: "RSVP saved (recorded by organiser)." };
+}
+
+/**
+ * One-tap confirmation for the pending-guest call list. Records a yes for the
+ * planned party size and stamps a private planner note; the guest still sees
+ * only their own RSVP page, never this note.
+ */
+export async function confirmByCallAction(formData: FormData) {
+  const userId = await requireUserId();
+  const eventId = String(formData.get("eventId"));
+  const guestId = String(formData.get("guestId"));
+
+  const [guest, event] = await Promise.all([
+    getEventGuestDetail(userId, eventId, guestId),
+    getEventDetail(userId, eventId),
+  ]);
+  if (!guest) throw new NotFoundError("Guest not found");
+
+  const offered = visibleFunctions({
+    functionIds: event.functions.map((fn) => fn.id),
+    invitedFunctionIds: guest.functionInvites.map((i) => i.eventFunctionId),
+  });
+
+  const stamp = new Date().toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+  });
+  const note = `Confirmed over call on ${stamp}`;
+
+  await recordManualRsvp(userId, eventId, guestId, {
+    status: "yes",
+    adultCount: Math.max(1, guest.partySize),
+    childCount: 0,
+    functions: offered,
+    accommodationRequired: guest.rsvp?.accommodationRequired ?? undefined,
+    travelRequired: guest.rsvp?.travelRequired ?? undefined,
+    dietaryPreference: guest.rsvp?.dietaryPreference ?? undefined,
+    plannerNote: guest.rsvp?.plannerNote
+      ? `${guest.rsvp.plannerNote} · ${note}`
+      : note,
+  });
+
+  revalidatePath(`/events/${eventId}/calls`);
+  revalidatePath(`/events/${eventId}/guests/${guestId}`);
+  revalidatePath(`/events/${eventId}/guests`);
+  revalidatePath(`/events/${eventId}`);
 }
 
 export async function updateGuestInvitesAction(formData: FormData) {

@@ -1,6 +1,13 @@
-import type { DietaryPreference, RsvpStatus } from "@prisma/client";
+import { Prisma, type DietaryPreference, type RsvpStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { NotFoundError } from "@/lib/errors";
+import {
+  normalizeAttendees,
+  normalizeTravelLegs,
+  splitAttendees,
+  type RsvpAttendee,
+  type TravelLeg,
+} from "@/lib/types/guestTravel";
 import { getEventForUser } from "./events";
 
 export type RsvpInput = {
@@ -12,6 +19,10 @@ export type RsvpInput = {
   travelRequired?: boolean;
   dietaryPreference?: DietaryPreference;
   message?: string;
+  /** Planner-only, never populated from the guest form. */
+  plannerNote?: string | null;
+  attendees?: RsvpAttendee[];
+  travelLegs?: TravelLeg[];
   answers?: { questionId: string; answer: string }[];
   travelArrival?: string | null;
   travelDeparture?: string | null;
@@ -27,6 +38,41 @@ function toDate(value: string | Date | null | undefined): Date | null {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * Legacy single-flight columns are still exported and read by older screens,
+ * so keep them in step with the first booked leg.
+ */
+function legacyTravelFromLegs(legs: TravelLeg[]) {
+  if (legs.length === 0) return null;
+  const arrival = legs.find((leg) => leg.direction === "arrival") ?? null;
+  const departure = legs.find((leg) => leg.direction === "departure") ?? null;
+  return {
+    travelArrival: toDate(arrival?.at),
+    travelDeparture: toDate(departure?.at),
+    travelFlightNumber: arrival?.flightNumber || null,
+    travelTravellers: legs.reduce(
+      (max, leg) => Math.max(max, leg.travellers),
+      0,
+    ),
+    travelPickup: legs.some((leg) => leg.direction === "arrival" && leg.pickup)
+      ? true
+      : legs.some((leg) => leg.direction === "arrival")
+        ? false
+        : null,
+    travelDrop: legs.some((leg) => leg.direction === "departure" && leg.drop)
+      ? true
+      : legs.some((leg) => leg.direction === "departure")
+        ? false
+        : null,
+    travelTicketUrl: legs.find((leg) => leg.ticketUrl)?.ticketUrl ?? null,
+    travelNotes:
+      legs
+        .map((leg) => leg.notes)
+        .filter((note): note is string => Boolean(note))
+        .join(" · ") || null,
+  };
 }
 
 export async function submitRsvp(eventGuestId: string, input: RsvpInput) {
@@ -112,42 +158,98 @@ export async function applyRsvp(
           travelDrop: null,
           travelTicketUrl: null,
           travelNotes: null,
+          attendees: [],
+          travelLegs: [],
         };
+
+  // Per-person names drive the adult/child split when they were provided;
+  // otherwise the explicit counts (manual entry) are kept as-is.
+  const attendeesProvided = Array.isArray(normalized.attendees);
+  const attendees = attendeesProvided
+    ? normalizeAttendees(normalized.attendees)
+    : [];
+  const counts = attendeesProvided
+    ? splitAttendees(attendees)
+    : { adults: normalized.adultCount, children: normalized.childCount };
+
+  const legsProvided = Array.isArray(normalized.travelLegs);
+  const legs = legsProvided ? normalizeTravelLegs(normalized.travelLegs) : [];
+  const legacy = legs.length > 0 ? legacyTravelFromLegs(legs) : null;
+  // Per-leg tickets also keep the legacy single-ticket column meaningful; when
+  // travel legs are supplied they are authoritative for that column.
+  const ticketOverride =
+    normalized.travelTicketUrl !== undefined
+      ? normalized.travelTicketUrl
+      : legsProvided
+        ? (legacy?.travelTicketUrl ?? null)
+        : undefined;
 
   const data = {
     status: normalized.status,
-    adultCount: normalized.adultCount,
-    childCount: normalized.childCount,
+    adultCount: counts.adults,
+    childCount: counts.children,
     accommodationRequired: normalized.accommodationRequired ?? null,
     travelRequired: normalized.travelRequired ?? null,
     dietaryPreference: normalized.dietaryPreference ?? null,
     message: normalized.message ?? null,
     respondedAt: new Date(),
-    travelArrival: toDate(normalized.travelArrival),
-    travelDeparture: toDate(normalized.travelDeparture),
-    travelFlightNumber: normalized.travelFlightNumber ?? null,
-    travelTravellers: normalized.travelTravellers ?? null,
-    travelPickup: normalized.travelPickup ?? null,
-    travelDrop: normalized.travelDrop ?? null,
-    travelNotes: normalized.travelNotes ?? null,
+    travelArrival: legacy
+      ? legacy.travelArrival
+      : toDate(normalized.travelArrival),
+    travelDeparture: legacy
+      ? legacy.travelDeparture
+      : toDate(normalized.travelDeparture),
+    travelFlightNumber: legacy
+      ? legacy.travelFlightNumber
+      : (normalized.travelFlightNumber ?? null),
+    travelTravellers: legacy
+      ? legacy.travelTravellers
+      : (normalized.travelTravellers ?? null),
+    travelPickup: legacy
+      ? legacy.travelPickup
+      : (normalized.travelPickup ?? null),
+    travelDrop: legacy ? legacy.travelDrop : (normalized.travelDrop ?? null),
+    travelNotes: legacy ? legacy.travelNotes : (normalized.travelNotes ?? null),
   };
+
+  const attendeesJson =
+    attendees.length > 0
+      ? (attendees as unknown as Prisma.InputJsonValue)
+      : Prisma.DbNull;
+  const legsJson =
+    legs.length > 0
+      ? (legs as unknown as Prisma.InputJsonValue)
+      : Prisma.DbNull;
+
+  // A manual status edit without a fresh attendee list must not erase the
+  // names the guest already gave us.
+  const shouldWriteAttendees = attendeesProvided || normalized.status !== "yes";
+  const shouldWriteLegs = legsProvided || normalized.status !== "yes";
 
   return prisma.$transaction(async (tx) => {
     const rsvp = await tx.rsvp.upsert({
       where: { eventGuestId },
       update: {
         ...data,
+        ...(shouldWriteAttendees ? { attendees: attendeesJson } : {}),
+        ...(shouldWriteLegs ? { travelLegs: legsJson } : {}),
+        ...(normalized.plannerNote !== undefined
+          ? { plannerNote: normalized.plannerNote || null }
+          : {}),
         // A new ticket upload replaces the stored URL; when no file was sent
         // this submit, the previously uploaded ticket is preserved.
-        ...(normalized.travelTicketUrl !== undefined
-          ? { travelTicketUrl: normalized.travelTicketUrl }
+        ...(ticketOverride !== undefined
+          ? { travelTicketUrl: ticketOverride }
           : {}),
       },
       create: {
         ...data,
         eventGuestId,
         eventId,
-        travelTicketUrl: normalized.travelTicketUrl ?? null,
+        attendees: attendeesJson,
+        travelLegs: legsJson,
+        plannerNote: normalized.plannerNote ?? null,
+        travelTicketUrl: ticketOverride ?? null,
       },
     });
 

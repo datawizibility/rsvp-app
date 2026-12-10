@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { NotFoundError, ValidationError } from "@/lib/errors";
+import { isAlbumOpen } from "@/lib/types/guestTravel";
 import { getEventForUser } from "./events";
 import { isGuestInvitationLive } from "./eventVisibility";
 
@@ -20,13 +21,25 @@ export async function addGuestGalleryItem(
       id: true,
       eventId: true,
       event: {
-        select: { status: true, invitation: { select: { published: true } } },
+        select: {
+          status: true,
+          startDate: true,
+          invitation: { select: { published: true, sections: true } },
+        },
       },
     },
   });
   if (!guest) throw new NotFoundError("Invitation not found");
   if (!isGuestInvitationLive(guest.event)) {
     throw new ValidationError("This invitation is not live yet.");
+  }
+  const sections = (guest.event.invitation?.sections ?? {}) as {
+    guestAlbum?: boolean;
+  };
+  if (!isAlbumOpen(guest.event, sections)) {
+    throw new ValidationError(
+      "The shared album opens on the wedding days.",
+    );
   }
   if (file.size > MAX_GALLERY_BYTES) {
     throw new ValidationError("Photo must be under 4 MB.");

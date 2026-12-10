@@ -97,13 +97,14 @@ run("manual RSVP recording (organiser override)", () => {
       functions: [functionAId, functionBId],
       dietaryPreference: "veg",
       accommodationRequired: true,
-      message: "Confirmed over call",
+      plannerNote: "Confirmed over call",
     });
 
     expect(rsvp.status).toBe("yes");
     expect(rsvp.adultCount).toBe(2);
     expect(rsvp.childCount).toBe(1);
-    expect(rsvp.message).toBe("Confirmed over call");
+    expect(rsvp.plannerNote).toBe("Confirmed over call");
+    expect(rsvp.message).toBeNull();
 
     const attendance = await prisma.rsvpAttendance.findMany({
       where: { rsvpId: rsvp.id },
@@ -159,6 +160,69 @@ run("manual RSVP recording (organiser override)", () => {
     expect(attendance.map((a) => a.eventFunctionId)).toEqual([functionAId]);
   });
 
+  it("derives headcounts from named attendees and stores travel legs", async () => {
+    const rsvp = await rsvpService.recordManualRsvp(userId, eventId, guestId, {
+      status: "yes",
+      adultCount: 0,
+      childCount: 0,
+      functions: [functionAId],
+      attendees: [
+        { name: "Asha Rao", age: 34 },
+        { name: "Vihaan Rao", age: 8 },
+        { name: "Meera Rao", age: 62 },
+      ],
+      travelLegs: [
+        {
+          direction: "arrival",
+          city: "Kolkata",
+          airportCode: "CCU",
+          flightNumber: "6E 234",
+          at: "2026-12-10T08:30",
+          travellers: 3,
+          pickup: true,
+          drop: false,
+          ticketUrl: "https://files.example/ticket.pdf",
+        },
+      ],
+    });
+
+    expect(rsvp.adultCount).toBe(2);
+    expect(rsvp.childCount).toBe(1);
+    expect(rsvp.attendees).toEqual([
+      { name: "Asha Rao", age: 34 },
+      { name: "Vihaan Rao", age: 8 },
+      { name: "Meera Rao", age: 62 },
+    ]);
+    const legs = rsvp.travelLegs as unknown as { flightNumber: string }[];
+    expect(legs).toHaveLength(1);
+    expect(legs[0].flightNumber).toBe("6E 234");
+    // Legacy columns stay in step for older screens and exports.
+    expect(rsvp.travelArrival).toBeInstanceOf(Date);
+    expect(rsvp.travelFlightNumber).toBe("6E 234");
+    expect(rsvp.travelTicketUrl).toBe("https://files.example/ticket.pdf");
+  });
+
+  it("keeps the planner note out of the guest message on later guest edits", async () => {
+    await rsvpService.recordManualRsvp(userId, eventId, guestId, {
+      status: "yes",
+      adultCount: 2,
+      childCount: 1,
+      functions: [],
+      plannerNote: "Confirmed over call on 14 Nov",
+    });
+
+    const guestRsvp = await rsvpService.submitRsvp(guestId, {
+      status: "yes",
+      adultCount: 2,
+      childCount: 1,
+      functions: [],
+      message: "Looking forward!",
+    });
+
+    expect(guestRsvp.message).toBe("Looking forward!");
+    expect(guestRsvp.plannerNote).toBe("Confirmed over call on 14 Nov");
+  });
+
   it("stores travel details and clears them when the guest declines", async () => {
     const rsvp = await rsvpService.recordManualRsvp(userId, eventId, guestId, {
       status: "yes",
@@ -192,6 +256,10 @@ run("manual RSVP recording (organiser override)", () => {
     expect(declined.travelArrival).toBeNull();
     expect(declined.travelFlightNumber).toBeNull();
     expect(declined.travelPickup).toBeNull();
+    expect(declined.attendees).toBeNull();
+    expect(declined.travelLegs).toBeNull();
+    expect(declined.adultCount).toBe(0);
+    expect(declined.childCount).toBe(0);
   });
 
   it("rejects a guest from another organiser's event", async () => {

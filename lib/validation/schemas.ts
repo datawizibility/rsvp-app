@@ -66,6 +66,24 @@ export const guestSchema = z.object({
   partySize: z.coerce.number().int().min(1).max(50).optional(),
 });
 
+const attendeeSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  age: z.coerce.number().int().min(0).max(120),
+});
+
+const travelLegSchema = z.object({
+  direction: z.enum(["arrival", "departure"]),
+  city: z.string().trim().min(1).max(80),
+  airportCode: z.string().trim().max(16).optional().default(""),
+  flightNumber: z.string().trim().max(40).optional().default(""),
+  at: z.string().trim().min(1).max(40),
+  travellers: z.coerce.number().int().min(1).max(50),
+  pickup: z.boolean().optional().default(false),
+  drop: z.boolean().optional().default(false),
+  ticketUrl: z.string().max(500).optional().nullable(),
+  notes: z.string().trim().max(300).optional().nullable(),
+});
+
 export const rsvpSchema = z.object({
   status: z.enum(["yes", "maybe", "no"]),
   adultCount: z.coerce.number().int().min(0).max(50),
@@ -75,6 +93,8 @@ export const rsvpSchema = z.object({
   travelRequired: z.coerce.boolean().optional(),
   dietaryPreference: z.enum(["veg", "nonveg", "jain", "other"]).optional(),
   message: z.string().trim().max(1000).optional(),
+  attendees: z.array(attendeeSchema).max(50).optional(),
+  travelLegs: z.array(travelLegSchema).max(20).optional(),
   travelArrival: z.string().trim().max(40).optional(),
   travelDeparture: z.string().trim().max(40).optional(),
   travelFlightNumber: z.string().trim().max(60).optional(),
@@ -96,6 +116,9 @@ export const manualRsvpSchema = z.object({
   travelRequired: z.coerce.boolean().optional(),
   dietaryPreference: z.enum(["veg", "nonveg", "jain", "other"]).optional(),
   message: z.string().trim().max(1000).optional(),
+  plannerNote: z.string().trim().max(1000).optional(),
+  attendees: z.array(attendeeSchema).max(50).optional(),
+  travelLegs: z.array(travelLegSchema).max(20).optional(),
   travelArrival: z.string().trim().max(40).optional(),
   travelDeparture: z.string().trim().max(40).optional(),
   travelFlightNumber: z.string().trim().max(60).optional(),
@@ -201,6 +224,7 @@ export const invitationSchema = z.object({
     venueNote: z.string().max(1000).optional().default(""),
     accommodationNote: z.string().max(1000).optional().default(""),
     travelNote: z.string().max(1000).optional().default(""),
+    outfitNote: z.string().max(1000).optional().default(""),
     giftNote: z.string().max(1000).optional().default(""),
     agendaNote: z.string().max(2000).optional().default(""),
   }),
@@ -212,12 +236,14 @@ export const invitationSchema = z.object({
     venue: z.boolean(),
     directions: z.boolean(),
     dressCode: z.boolean(),
+    outfit: z.boolean().default(true),
     accommodation: z.boolean(),
     travel: z.boolean(),
     rsvp: z.boolean(),
     contact: z.boolean(),
     giftRegistry: z.boolean(),
     agenda: z.boolean(),
+    guestAlbum: z.boolean().default(true),
   }),
   coverImageUrl: z.string().max(500).optional().nullable(),
   media: z

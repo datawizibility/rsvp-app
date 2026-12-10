@@ -24,6 +24,8 @@ export type InvitationView = {
   media: { url: string; type?: string }[];
   guestMedia?: { url: string }[];
   guestUpload?: { eventSlug: string; guestToken: string } | null;
+  /** Album and guest uploads open only from the first event day. */
+  albumOpen?: boolean;
   coverImageUrl?: string | null;
   guest?: { name: string; isVip: boolean } | null;
   rsvpUrl?: string | null;

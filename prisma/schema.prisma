@@ -278,7 +278,18 @@ model Rsvp {
   accommodationRequired Boolean?
   travelRequired        Boolean?
   dietaryPreference     DietaryPreference?
+  /// Guest-authored message shown back on the invitation. Never planner-only.
   message               String?
+  /// Planner-only note ("confirmed over call", "wants a ground-floor room").
+  /// Must never be rendered on guest-facing pages or in shared exports.
+  plannerNote           String?
+  /// Named attendees as [{ name, age }]. adult/child counts are kept in sync
+  /// from this list so rooms and tickets can be planned per person.
+  attendees             Json?
+  /// Multi-leg travel as [{ direction, city, airportCode, flightNumber, at,
+  /// travellers, pickup, drop, ticketUrl, notes }]. One family can arrive on
+  /// several flights, so this is a list rather than the legacy single fields.
+  travelLegs            Json?
   respondedAt           DateTime           @default(now())
   attendance            RsvpAttendance[]
   answers               RsvpAnswer[]

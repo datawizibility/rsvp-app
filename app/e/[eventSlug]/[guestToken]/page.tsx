@@ -5,6 +5,8 @@ import { getEventGuestByToken, recordOpen, visibleFunctions } from "@/lib/servic
 import { isGuestInvitationLive } from "@/lib/services/eventVisibility";
 import { listApprovedGallery } from "@/lib/services/gallery";
 import type { InvitationContent, InvitationSections } from "@/lib/services/invitation";
+import { DEFAULT_CONTENT, DEFAULT_SECTIONS } from "@/lib/services/invitation";
+import { isAlbumOpen } from "@/lib/types/guestTravel";
 import { getRequestOrigin } from "@/lib/utils/origin";
 
 export const dynamic = "force-dynamic";
@@ -62,8 +64,14 @@ export default async function PublicInvitationPage({
   await recordOpen(guest.id);
 
   const invitation = guest.event.invitation;
-  const content = (invitation?.content ?? {}) as unknown as InvitationContent;
-  const sections = (invitation?.sections ?? {}) as unknown as InvitationSections;
+  const content: InvitationContent = {
+    ...DEFAULT_CONTENT,
+    ...((invitation?.content ?? {}) as Partial<InvitationContent>),
+  };
+  const sections: InvitationSections = {
+    ...DEFAULT_SECTIONS,
+    ...((invitation?.sections ?? {}) as Partial<InvitationSections>),
+  };
 
   const origin = await getRequestOrigin();
   const rsvpUrl = `${origin}/e/${eventSlug}/${guestToken}/rsvp`;
@@ -74,6 +82,10 @@ export default async function PublicInvitationPage({
     invitedFunctionIds: invitedIds,
   });
   const invitedSet = new Set(visibleFunctionIds);
+  const albumOpen = isAlbumOpen(guest.event, sections);
+  const guestMedia = albumOpen
+    ? (await listApprovedGallery(guest.eventId)).map((item) => ({ url: item.url }))
+    : [];
 
   const view: InvitationView = {
     eventName: guest.event.name,
@@ -97,10 +109,9 @@ export default async function PublicInvitationPage({
         dressCode: fn.dressCode,
       })),
     media: invitation?.media.map((m) => ({ url: m.url, type: m.type })) ?? [],
-    guestMedia: (await listApprovedGallery(guest.eventId)).map((item) => ({
-      url: item.url,
-    })),
-    guestUpload: { eventSlug, guestToken },
+    guestMedia,
+    guestUpload: albumOpen ? { eventSlug, guestToken } : null,
+    albumOpen,
     coverImageUrl: invitation?.coverImageUrl ?? guest.event.coverImageUrl,
     guest: { name: guest.contact.name, isVip: guest.isVip },
     rsvpUrl,

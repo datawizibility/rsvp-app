@@ -22,12 +22,14 @@ const SECTION_LABELS: { key: keyof InvitationSections; label: string }[] = [
   { key: "venue", label: "Venue" },
   { key: "directions", label: "Directions" },
   { key: "dressCode", label: "Dress code" },
-  { key: "accommodation", label: "Accommodation" },
+  { key: "outfit", label: "Outfit ideas" },
+  { key: "accommodation", label: "Stay info" },
   { key: "travel", label: "Travel" },
   { key: "rsvp", label: "RSVP" },
   { key: "contact", label: "Contact" },
   { key: "giftRegistry", label: "Gift registry" },
   { key: "agenda", label: "Agenda" },
+  { key: "guestAlbum", label: "Guest album (opens on event day)" },
 ];
 
 type MediaItem = { url: string; type: string };
@@ -117,6 +119,7 @@ export function InvitationEditor({
     sections,
     media,
     coverImageUrl,
+    albumOpen: true,
     rsvpUrl: "#",
   };
 
@@ -183,7 +186,7 @@ export function InvitationEditor({
                 onChange={(e) => setContentField("venueNote", e.target.value)}
               />
             </Field>
-            <Field label="Accommodation note">
+            <Field label="Accommodation / stay info">
               <Textarea
                 name="accommodationNote"
                 rows={2}
@@ -192,6 +195,15 @@ export function InvitationEditor({
                   setContentField("accommodationNote", e.target.value)
                 }
                 placeholder="Hotel options, check-in times, room blocks…"
+              />
+            </Field>
+            <Field label="Outfit ideas">
+              <Textarea
+                name="outfitNote"
+                rows={2}
+                value={content.outfitNote}
+                onChange={(e) => setContentField("outfitNote", e.target.value)}
+                placeholder="Colours, fabrics, outfit inspiration for each function…"
               />
             </Field>
             <Field label="Travel note">

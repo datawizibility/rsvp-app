@@ -11,9 +11,21 @@ export type GuestExportRow = {
   rsvpStatus: string;
   adults: number;
   children: number;
+  attendees?: { name: string; age: number }[];
   dietaryPreference?: string | null;
   accommodation?: boolean | null;
   travel?: boolean | null;
+  travelLegs?: {
+    direction: string;
+    city: string;
+    airportCode: string;
+    flightNumber: string;
+    at: string;
+    travellers: number;
+    pickup: boolean;
+    drop: boolean;
+    ticketUrl?: string | null;
+  }[];
   travelArrival?: Date | null;
   travelDeparture?: Date | null;
   travelFlightNumber?: string | null;
@@ -44,9 +56,11 @@ const BASE_HEADER = [
   "RSVP",
   "Adults",
   "Children",
+  "Attendees",
   "Diet",
   "Accommodation",
   "Travel",
+  "Travel Legs",
   "Arrival",
   "Departure",
   "Flight/Train",
@@ -107,9 +121,43 @@ export function buildGuestCsv(
       esc(row.rsvpStatus),
       esc(String(row.adults)),
       esc(String(row.children)),
+      esc(
+        (row.attendees ?? [])
+          .map((person) => `${person.name} (${person.age})`)
+          .join("; "),
+      ),
       esc(row.dietaryPreference ?? ""),
       esc(bool(row.accommodation)),
       esc(bool(row.travel)),
+      esc(
+        (row.travelLegs ?? [])
+          .map((leg) => {
+            const when = (() => {
+              const date = new Date(leg.at);
+              if (Number.isNaN(date.getTime())) return leg.at;
+              return date.toLocaleString("en-IN", {
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true,
+              });
+            })();
+            return [
+              leg.direction,
+              leg.city,
+              leg.airportCode,
+              leg.flightNumber,
+              when,
+              `${leg.travellers} pax`,
+              leg.pickup ? "pickup" : "",
+              leg.drop ? "drop" : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+          })
+          .join("; "),
+      ),
       esc(
         row.travelArrival?.toLocaleString("en-IN", {
           day: "numeric",

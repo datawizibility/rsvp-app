@@ -6,7 +6,15 @@ import {
 import { GuestPhotoUploadBlock } from "./GuestPhotoUploadBlock";
 
 export function RoyalTemplate({ view }: { view: InvitationView }) {
-  const { content, sections, functions, media, guestMedia = [], guestUpload } = view;
+  const {
+    content,
+    sections,
+    functions,
+    media,
+    guestMedia = [],
+    guestUpload,
+    albumOpen = false,
+  } = view;
 
   return (
     <div className="bg-[#1a0f0a] text-amber-50">
@@ -82,6 +90,12 @@ export function RoyalTemplate({ view }: { view: InvitationView }) {
           </Section>
         )}
 
+        {sections.outfit && content.outfitNote && (
+          <Section title="What to wear">
+            <p className="whitespace-pre-line">{content.outfitNote}</p>
+          </Section>
+        )}
+
         {sections.gallery && media.length > 0 && (
           <Section title="Gallery">
             <div className="grid grid-cols-3 gap-2">
@@ -127,7 +141,7 @@ export function RoyalTemplate({ view }: { view: InvitationView }) {
         )}
 
         {sections.accommodation && content.accommodationNote && (
-          <Section title="Accommodation">
+          <Section title="Where to stay">
             <p className="whitespace-pre-line">{content.accommodationNote}</p>
           </Section>
         )}
@@ -151,30 +165,27 @@ export function RoyalTemplate({ view }: { view: InvitationView }) {
           </Section>
         )}
 
-        {guestMedia.length > 0 && (
-          <Section title="Shared photos">
-            <div className="grid grid-cols-3 gap-2">
-              {guestMedia.map((m) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  key={m.url}
-                  src={m.url}
-                  alt="Shared by a guest"
-                  className="aspect-square w-full rounded object-cover"
-                />
-              ))}
-            </div>
+        {albumOpen && (guestMedia.length > 0 || guestUpload) && (
+          <Section title={guestMedia.length > 0 ? "Shared photos" : "Share your photos"}>
+            {guestMedia.length > 0 ? (
+              <div className="grid grid-cols-3 gap-2">
+                {guestMedia.map((m) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={m.url}
+                    src={m.url}
+                    alt="Shared by a guest"
+                    className="aspect-square w-full rounded object-cover"
+                  />
+                ))}
+              </div>
+            ) : (
+              <p>
+                Captured a moment with us? Share it with the families — approved
+                photos appear here.
+              </p>
+            )}
             {guestUpload && <GuestPhotoUploadBlock variant="royal" {...guestUpload} />}
-          </Section>
-        )}
-
-        {guestMedia.length === 0 && guestUpload && (
-          <Section title="Share your photos">
-            <p>
-              Captured a moment with us? Share it with the families — approved
-              photos appear here.
-            </p>
-            <GuestPhotoUploadBlock variant="royal" {...guestUpload} />
           </Section>
         )}
 

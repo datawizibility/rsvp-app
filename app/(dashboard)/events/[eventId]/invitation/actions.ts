@@ -15,12 +15,14 @@ const SECTION_KEYS = [
   "venue",
   "directions",
   "dressCode",
+  "outfit",
   "accommodation",
   "travel",
   "rsvp",
   "contact",
   "giftRegistry",
   "agenda",
+  "guestAlbum",
 ] as const;
 
 function str(formData: FormData, key: string) {
@@ -57,6 +59,11 @@ export async function saveInvitationAction(
       hostMessage: str(formData, "hostMessage"),
       rsvpMessage: str(formData, "rsvpMessage"),
       venueNote: str(formData, "venueNote"),
+      accommodationNote: str(formData, "accommodationNote"),
+      travelNote: str(formData, "travelNote"),
+      outfitNote: str(formData, "outfitNote"),
+      giftNote: str(formData, "giftNote"),
+      agendaNote: str(formData, "agendaNote"),
     },
     sections,
     coverImageUrl: str(formData, "coverImageUrl") || null,

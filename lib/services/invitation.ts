@@ -7,6 +7,11 @@ import { DEFAULT_CONTENT, DEFAULT_SECTIONS } from "./invitationDefaults";
 export { DEFAULT_CONTENT, DEFAULT_SECTIONS };
 export type { InvitationContent, InvitationSections } from "./invitationDefaults";
 
+function mergeDefaults<T extends object>(value: unknown, defaults: T): T {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return defaults;
+  return { ...defaults, ...(value as Partial<T>) };
+}
+
 export async function getOrCreateInvitation(userId: string, eventId: string) {
   await getEventForUser(userId, eventId);
 
@@ -14,7 +19,15 @@ export async function getOrCreateInvitation(userId: string, eventId: string) {
     where: { eventId },
     include: { media: { orderBy: { sortOrder: "asc" } } },
   });
-  if (existing) return existing;
+  if (existing) {
+    // Invitations saved before a section existed must still render the new
+    // defaults instead of undefined/false surprises.
+    return {
+      ...existing,
+      content: mergeDefaults(existing.content, DEFAULT_CONTENT),
+      sections: mergeDefaults(existing.sections, DEFAULT_SECTIONS),
+    };
+  }
 
   return prisma.invitation.create({
     data: {

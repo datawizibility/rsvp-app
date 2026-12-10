@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { recordManualRsvpAction, type FormState } from "../../actions";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Card";
-import { Input, Select } from "@/components/ui/Input";
+import { Input, Select, Textarea } from "@/components/ui/Input";
 
 type FunctionOption = { id: string; name: string; date: string };
 
@@ -27,6 +27,8 @@ export function ManualRsvpForm({
     accommodationRequired: boolean;
     travelRequired: boolean;
     message: string;
+    plannerNote: string;
+    attendeesText: string;
     travelArrival: string | null;
     travelDeparture: string | null;
     travelFlightNumber: string | null;
@@ -102,6 +104,21 @@ export function ManualRsvpForm({
         </div>
       </div>
 
+      <div className="sm:col-span-2">
+        <Field label="Attendees (one per line: name, age)">
+          <Textarea
+            name="attendeesText"
+            rows={4}
+            defaultValue={initial.attendeesText}
+            placeholder={"Asha Rao, 34\nVihaan Rao, 7"}
+          />
+        </Field>
+        <p className="mt-1 text-xs text-slate-500">
+          Names and ages decide rooms and tickets. Leave blank to keep the
+          adult / child counts only.
+        </p>
+      </div>
+
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input
           type="checkbox"
@@ -120,9 +137,23 @@ export function ManualRsvpForm({
       </label>
 
       <div className="sm:col-span-2">
-        <Field label="Note (e.g. confirmed over call on 14 Nov)">
+        <Field label="Message from guest (shown back to them)">
           <Input name="message" defaultValue={initial.message} />
         </Field>
+      </div>
+
+      <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <Field label="Planner note (private - never shown to the guest)">
+          <Input
+            name="plannerNote"
+            defaultValue={initial.plannerNote}
+            placeholder="e.g. confirmed over call on 14 Nov"
+          />
+        </Field>
+        <p className="mt-1 text-xs text-amber-700">
+          Stays on this page and the call list only. It never appears on the
+          invitation or in the guest&apos;s message box.
+        </p>
       </div>
 
       <div className="sm:col-span-2 space-y-3 rounded-xl bg-slate-50 p-4">
